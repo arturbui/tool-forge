@@ -1,37 +1,65 @@
 # Devlog
 
-Short notes on what real agent runs taught us. Facts come from `registry/log.jsonl` and the playground session transcripts.
+What happened when a real agent (Claude Code in `playground/`) used tool-forge. Newest first. Facts come from `registry/log.jsonl`, the playground session transcripts and the git history. Commit hashes refer to this repository.
 
-## 2026-12-09: forge_add_tests silently wiped 26 tests
+---
 
-**What happened.** During demo task 5 (`slugify`), the reviewer rejected draft v2 because only some combining marks were stripped. The builder made v3, which carried over the 26 tests. The main agent then asked the tester to add tests for the clarified rules, and the tester's call sent 9 tests. `forge_add_tests` *replaced* the draft's tests, so v3 went from 26 tests to 9 with no warning.
+## 2026-12-10: Demo run results (tasks 1–6)
 
-**How it was caught.** The tester itself said its call might have replaced the earlier tests. The main agent checked with `forge_inspect`, saw 9 tests, and had the tester re-add all 35. Nothing in the server would have caught it: `slugify` had no published version, so there were no regression tests to fall back on. The e2e test never called `forge_add_tests` twice on one draft, so it missed it too.
+**What happened.** The agent ran the six tasks from `playground/tasks.md` in order, starting from an empty registry.
 
-**Fix** (commit `9d05ad0`):
+| Task | New tools | Improved | Reused | Fix rounds |
+|---|---|---|---|---|
+| 1 CSV to Markdown | 1 | 0 | 0 | 0 |
+| 2 Revenue per region | 5 | 0 | 0 | 0 |
+| 3 CSV to JSON | 0 | 0 | 1 | 0 |
+| 4 Top 3 products | 0 | 1 | 3 | 0 |
+| 5 URL slugs | 1 | 0 | 0 | 1 |
+| 6 Average price | 0 | 0 | 5 | 0 |
+
+- **Task 2:** the agent split the work into five small reusable tools (`parse_csv`, `add_computed_field`, `group_aggregate`, `sort_rows`, `rows_to_markdown_table`) instead of one task-specific tool.
+- **Task 4:** instead of building a new tool, it gave `sort_rows` a v2 with an optional `limit`. v1's tests ran as regression tests.
+- **Task 5** was a new domain (text), and it correctly led to a new tool, `slugify`. The reviewer rejected a draft that stripped only nonspacing combining marks, so `"a⃝b"` became `"a-b"` instead of `"ab"`. The blocking fix was one line (`\p{Mn}` → `\p{M}`).
+- **Task 6** needed nothing new. Unprompted, the agent cross-checked the simple average against a units-weighted average.
+
+**Why it mattered.** Later tasks reused earlier tools: tasks 3, 4 and 6 built nothing new. But this is **a demo, not evidence**. The six tasks were designed to overlap and all use one small CSV file. The real claim needs the benchmark (roadmap step 5): mixed domains, compared against a baseline that starts every task with an empty registry.
+
+**Open observation.** Across 7 tools, 1 draft was rejected in review and 0 failed their tests. A likely cause: the builder and tester are the same model reading the same spec, so they share assumptions. Possible fixes are a more adversarial tester prompt, or a different model for the tester.
+
+**What changed.** Nothing in the code yet. This entry records the baseline.
+
+---
+
+## 2026-12-10: Bug: forge_add_tests silently wiped tests
+
+**What happened.** In task 5 the reviewer rejected `slugify` draft v2. The builder's fix draft v3 carried over v2's 26 tests. The tester was then asked to add tests for the clarified rules, and its call sent 9 tests. `forge_add_tests` *replaced* the draft's tests instead of adding to them, so v3 went from 26 tests to 9 with no warning. The tester said its call might have replaced the earlier tests. The main agent checked with `forge_inspect` and had all 35 re-added.
+
+**Why it mattered.** Nothing in the server caught it. The tool had never been published, so there were no regression tests to fall back on, and it would have shipped with 9 of its 35 tests. The e2e test also never called `forge_add_tests` twice on the same draft.
+
+**What changed** (commit `9d05ad0`):
 - `forge_add_tests` appends by default and refuses duplicate test names.
-- `mode: "replace"` only overwrites tests with the same names; it never deletes.
-- New `forge_remove_tests {name, test_names, reason}` is the only way to delete tests. It logs the reason, and no subagent has it, so only the main agent can drop tests.
-- Each draft keeps a test-count high-water mark, carried over to fix drafts. `forge_publish` refuses a draft below it.
+- `mode: "replace"` only overwrites tests with matching names; it never deletes.
+- Tests can only be deleted through `forge_remove_tests`, which needs a reason, is logged, and is available to the main agent only.
+- Each draft keeps a high-water mark of its test count, carried over to fix drafts, and `forge_publish` refuses a draft below it.
 
-## 2026-12-09: Librarian deprecates csv_to_markdown_table
+---
 
-On its first full sweep, `forge_find_similar` reported `csv_to_markdown_table` (task 1) as covered by `parse_csv` → `rows_to_markdown_table` (task 2). The librarian traced all 29 old tests against that chain and found 3 it couldn't cover: header-less CSV gets `Column 1..N` headers, and `parse_csv` v1 named them differently.
+## 2026-12-10: Librarian: first deprecation
 
-The librarian didn't deprecate on a partial match. Instead, the builder shipped **`parse_csv` v2** with an optional `column_name_template` (default unchanged, so v1's tests still pass as regression tests). The librarian swept again, confirmed all 29 tests were covered, and deprecated `csv_to_markdown_table` with `replaced_by: [parse_csv, rows_to_markdown_table]`. The tool is now hidden from tool lists and still callable through `forge_run`.
+**What happened.** On its first full sweep, `forge_find_similar` reported `csv_to_markdown_table` (task 1) as covered by `parse_csv` → `rows_to_markdown_table` (task 2). The librarian traced all 29 of the old tool's tests and found a gap: header-less CSV gets "Column 1..N" headers, which `parse_csv` v1 couldn't produce. It reported the gap instead of deprecating.
 
-The librarian noted differences no old test covered: the chain rejects duplicate or empty header names and text after a closing quote, which the old tool accepted.
+That led to `parse_csv` v2, which added `column_name_template` and passed v1's tests as regression tests. The librarian then swept again, confirmed all 29 tests were covered, and deprecated the old tool. The tool is now hidden from tool lists but still callable through `forge_run`.
 
-## Demo tasks so far
+**Why it mattered.** The full lifecycle happened in a real run: gap found, new version, regression tests, then deprecation.
 
-| # | Task | New tools | Improved | Reused | Fix rounds |
-|---|---|---|---|---|---|
-| 1 | CSV → Markdown table | `csv_to_markdown_table` | | | 0 |
-| 2 | Revenue per region, sorted | `parse_csv`, `add_computed_field`, `group_aggregate`, `sort_rows`, `rows_to_markdown_table` | | | 0 |
-| – | Librarian sweep | | `parse_csv` v2 | | 0 |
-| 3 | CSV → JSON, numbers as numbers | | | `parse_csv` | 0 |
-| 4 | Top 3 products by units | | `sort_rows` v2 (`limit`) | `parse_csv`, `group_aggregate`, `rows_to_markdown_table` | 0 |
-| 5 | URL slugs | `slugify` | | | 1 (review rejection) |
-| 6 | Average unit price per product | | | `parse_csv`, `group_aggregate`, `add_computed_field`, `sort_rows`, `rows_to_markdown_table` | 0 |
+**Open questions.**
+- Should deprecation require *all* behaviour to match, or only tested behaviour? The chain is stricter than the old tool: it rejects duplicate or empty header names and text after a closing quote (`"a"b`), which the old tool accepted.
+- To call the chain correctly you must always pass `columns`, because JavaScript puts integer-like object keys first and would reorder those columns. That rule currently exists only in the deprecation note. `rows_to_markdown_table` should be safe by default instead.
 
-**Totals:** 7 tools built, 1 deprecated (6 active), 2 improved versions, 1 fix round, 0 failed publishes. Tasks 3, 4 and 6 built nothing new; task 6 ran entirely on existing tools.
+**What changed.** The librarian shipped in commit `be68795`. `parse_csv` v2 and the deprecation live in the agent's registry, not in this repository.
+
+---
+
+## 2026-12-09: Project start
+
+tool-forge is a self-extending agent: when Claude Code lacks a tool, a builder subagent writes one, a tester subagent that never sees the code writes tests, and the tool runs in a locked-down Docker sandbox (no network, read-only filesystem) before it is published live on an MCP server. Initial skeleton in commit `0df0a0c`.

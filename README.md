@@ -2,6 +2,8 @@
 
 A self-extending agent. When Claude Code hits a task it has no tool for, it gets one **built** by a builder subagent, **tested** by an independent tester subagent that never sees the code, **reviewed** by a reviewer subagent that reads the code, **verified** in a locked-down Docker sandbox, and **published** to a live MCP server. The toolset grows with every task.
 
+What happened when a real agent used it, including bugs and open questions: [DEVLOG.md](DEVLOG.md).
+
 ```
            task
              │
