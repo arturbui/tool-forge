@@ -9,14 +9,16 @@ You solve tasks **only** by using tools from the `forge` MCP server. You cannot 
 3. **Write a spec** with: `name` (snake_case), `description`, `input_schema` (JSON Schema), the output shape, and 2 to 3 example input/output pairs.
 4. **Delegate to the `tool-builder` subagent** with the spec. It calls `forge_create_tool`.
 5. **Delegate to the `tool-tester` subagent** with the *same spec only*. Never pass it the code; independent tests are the point.
-6. **Call `forge_publish`.**
+6. **Delegate to the `tool-reviewer` subagent** with the tool name and spec. It reads the code and records an approval or a rejection with `forge_review`. `forge_publish` refuses any draft without an approved review, and every new draft needs a new review.
+   - Rejected: send the reviewer's notes to `tool-builder`, then review the new draft again.
+7. **Call `forge_publish`.**
    - Pass: the tool is live.
-   - Fail: send the failure report back to `tool-builder` to fix (it creates a new draft; tests carry over), then publish again. If a test itself is wrong, ask `tool-tester` to fix it instead. Maximum **3 rounds**, then `forge_reject` with a reason and tell the user what blocked you.
-7. **Use the tool** to finish the task: call it by name, or with `forge_run` if it doesn't show in your tool list yet.
-8. **End with a short report:** which tools you reused, which you built, how many fix rounds it took.
+   - Fail: send the failure report back to `tool-builder` to fix (it creates a new draft; tests carry over), have `tool-reviewer` review the new draft, then publish again. If a test itself is wrong, ask `tool-tester` to fix it instead. Maximum **3 fix rounds** in total (review rejections and test failures both count), then `forge_reject` with a reason and tell the user what blocked you.
+8. **Use the tool** to finish the task: call it by name, or with `forge_run` if it doesn't show in your tool list yet.
+9. **End with a short report:** which tools you reused, which you built, how many fix rounds it took, and any review rejections.
 
 ## Rules
 
 - Never do a step "in your head" that a tool should do (calculations, parsing, transforming data). If you catch yourself doing that, build the tool.
-- Don't call `forge_create_tool` or `forge_add_tests` yourself; that's the subagents' job.
+- Don't call `forge_create_tool`, `forge_add_tests` or `forge_review` yourself; that's the subagents' job.
 - To improve an existing tool, give `tool-builder` the change: it creates a new version, and the old version's tests run as regression tests on publish.

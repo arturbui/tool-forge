@@ -4,7 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
-  NAME_RE, createDraft, getCode, getMeta, getTests, listTools, logEvent, saveMeta, saveTests,
+  NAME_RE, createDraft, getCode, getMeta, getTests, listTools, logEvent, saveMeta, saveTests, type Review,
 } from "./registry.js";
 import { runInSandbox, type TestCase } from "./sandbox.js";
 
@@ -66,9 +66,23 @@ const META_TOOLS = [
     },
   },
   {
+    name: "forge_review",
+    description:
+      "Record a code review of a tool's current draft: approved, or changes requested with notes. Only accepted after the draft's code has been read with forge_inspect. forge_publish requires an approved review of the current draft; a new draft needs a new review.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        approved: { type: "boolean" },
+        notes: { type: "string", description: "Findings: what was checked, and for a rejection, what must change." },
+      },
+      required: ["name", "approved", "notes"],
+    },
+  },
+  {
     name: "forge_publish",
     description:
-      "Run the draft's tests (plus the previous version's tests, as regression tests) in the Docker sandbox. If all pass, the draft goes live as a callable tool. Otherwise returns the failure report and the draft stays a draft.",
+      "Requires an approved forge_review of the current draft. Runs the draft's tests (plus the previous version's tests, as regression tests) in the Docker sandbox. If all pass, the draft goes live as a callable tool. Otherwise returns the failure report and the draft stays a draft.",
     inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
   },
   {
@@ -118,6 +132,8 @@ const fail = (msg: string, data?: unknown): Reply => ({
   isError: true,
 });
 
+const reviewState = (r: Review | undefined) => (!r ? "pending" : r.approved ? "approved" : "changes_requested");
+
 async function requireMeta(name: string) {
   const meta = await getMeta(name);
   if (!meta) throw new Error(`No tool named "${name}". Use forge_list to see what exists.`);
@@ -151,6 +167,7 @@ async function handleMeta(tool: string, args: Record<string, unknown>, server: S
             description: v?.description,
             published_version: m.published,
             open_draft: m.draft,
+            draft_review: m.draft === null ? undefined : reviewState(m.versions[m.draft].review),
             calls: m.calls,
             failures: m.failures,
           };
@@ -163,7 +180,32 @@ async function handleMeta(tool: string, args: Record<string, unknown>, server: S
       const meta = await requireMeta(name);
       const show = async (v: number | null) =>
         v === null ? null : { ...meta.versions[v], code: await getCode(name, v), tests: await getTests(name, v) };
-      return ok({ name, published: await show(meta.published), draft: await show(meta.draft) });
+      const result = { name, published: await show(meta.published), draft: await show(meta.draft) };
+      if (meta.draft !== null && !meta.versions[meta.draft].inspectedAt) {
+        meta.versions[meta.draft].inspectedAt = new Date().toISOString();
+        await saveMeta(meta);
+      }
+      return ok(result);
+    }
+
+    case "forge_review": {
+      const a = z
+        .object({ name: Name, approved: z.boolean(), notes: z.string().trim().min(3, "notes are required") })
+        .parse(args);
+      const meta = await requireMeta(a.name);
+      const v = meta.draft;
+      if (v === null) return fail(`"${a.name}" has no open draft to review.`);
+      if (!meta.versions[v].inspectedAt) {
+        return fail(`Read draft v${v} of "${a.name}" with forge_inspect before reviewing it.`);
+      }
+      meta.versions[v].review = { approved: a.approved, notes: a.notes, reviewedAt: new Date().toISOString() };
+      await saveMeta(meta);
+      await logEvent("reviewed", { tool: a.name, version: v, approved: a.approved, notes: a.notes });
+      return ok(
+        a.approved
+          ? `Approved draft v${v} of "${a.name}". It can now be published with forge_publish.`
+          : `Changes requested on draft v${v} of "${a.name}". It cannot be published; the builder must submit a new draft.`,
+      );
     }
 
     case "forge_create_tool": {
@@ -208,6 +250,9 @@ async function handleMeta(tool: string, args: Record<string, unknown>, server: S
       if (draft === null) return fail(`"${name}" has no open draft.`);
       const newTests = await getTests(name, draft);
       if (newTests.length < 3) return fail(`Draft v${draft} has ${newTests.length} tests; add at least 3 with forge_add_tests first.`);
+      const review = meta.versions[draft].review;
+      if (!review) return fail(`Draft v${draft} of "${name}" has not been reviewed. It needs an approved forge_review first.`);
+      if (!review.approved) return fail(`Draft v${draft} of "${name}" was rejected in review. Submit a new draft that addresses:\n${review.notes}`);
 
       // Regression: the new version must also pass the tests of the version it replaces.
       const oldTests = meta.published !== null

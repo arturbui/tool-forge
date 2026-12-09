@@ -22,6 +22,16 @@ export interface VersionInfo {
   publishedAt?: string;
   rejectReason?: string;
   lastTestReport?: unknown;
+  /** Set when forge_inspect shows this version's code; a review is only accepted after that. */
+  inspectedAt?: string;
+  /** Latest review of this version. Code is immutable per version, so a new draft starts unreviewed. */
+  review?: Review;
+}
+
+export interface Review {
+  approved: boolean;
+  notes: string;
+  reviewedAt: string;
 }
 
 export interface ToolMeta {

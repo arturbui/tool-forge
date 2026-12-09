@@ -1,6 +1,6 @@
 // End-to-end test: drives the real MCP server through an MCP client, using a throwaway registry.
 // Needs the sandbox image (npm run sandbox:build). Run with: npm test
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
@@ -20,6 +20,10 @@ type R = { isError?: boolean; content: { text: string }[] };
 const call = async (name: string, args: Record<string, unknown>) =>
   (await client.callTool({ name, arguments: args })) as unknown as R;
 const text = (r: R) => r.content[0].text;
+const approve = async (name: string) => {
+  await call("forge_inspect", { name });
+  return call("forge_review", { name, approved: true, notes: "pure, general, no I/O" });
+};
 let step = 0;
 const check = (label: string, cond: boolean, detail = "") => {
   step++;
@@ -45,8 +49,19 @@ try {
   check("create draft", !(await call("forge_create_tool", { name: "slugify", description: "Turn text into a URL slug.", input_schema: schema, code: buggy })).isError);
   check("publish refused without tests", !!(await call("forge_publish", { name: "slugify" })).isError);
   check("add tests", !(await call("forge_add_tests", { name: "slugify", tests })).isError);
+  check("publish refused without review", text(await call("forge_publish", { name: "slugify" })).includes("has not been reviewed"));
+  check("review refused before inspect", text(await call("forge_review", { name: "slugify", approved: true, notes: "looks fine" })).includes("forge_inspect"));
+  await call("forge_inspect", { name: "slugify" });
+  check("review needs notes", !!(await call("forge_review", { name: "slugify", approved: true, notes: "" })).isError);
+  check("rejecting review recorded", !(await call("forge_review", { name: "slugify", approved: false, notes: "strips diacritics wrongly" })).isError);
+  check("draft_review shown in forge_list", text(await call("forge_list", {})).includes('"draft_review": "changes_requested"'));
+  const blocked = await call("forge_publish", { name: "slugify" });
+  check("rejected review blocks publish", !!blocked.isError && text(blocked).includes("strips diacritics wrongly"));
+  check("approving review recorded", !(await call("forge_review", { name: "slugify", approved: true, notes: "pure, no I/O" })).isError);
   check("buggy draft fails", !!(await call("forge_publish", { name: "slugify" })).isError);
   check("fixed draft carries tests over", text(await call("forge_create_tool", { name: "slugify", description: "Turn text into a URL slug.", input_schema: schema, code: fixed })).includes("Carried over 4"));
+  check("new draft needs a new review", text(await call("forge_publish", { name: "slugify" })).includes("has not been reviewed"));
+  await approve("slugify");
   const pub = await call("forge_publish", { name: "slugify" });
   check("fixed draft publishes", !pub.isError, text(pub));
   await new Promise((r) => setTimeout(r, 200));
@@ -57,13 +72,19 @@ try {
   // v3 that breaks v2 behaviour must be blocked by regression tests
   await call("forge_create_tool", { name: "slugify", description: "Turn text into a URL slug.", input_schema: schema, code: buggy });
   await call("forge_add_tests", { name: "slugify", tests: tests.slice(0, 1).concat(tests.slice(0, 1), tests.slice(0, 1)) });
+  await approve("slugify");
   const reg = await call("forge_publish", { name: "slugify" });
   check("regression tests block a worse v3", !!reg.isError && text(reg).includes("[regression v2]"));
   check("reserved names refused", !!(await call("forge_create_tool", { name: "forge_x", description: "reserved name", input_schema: schema, code: "x" })).isError);
   const net = `export default async function () { return (await fetch("https://example.com")).status; }`;
   await call("forge_create_tool", { name: "net_probe", description: "tries the network", input_schema: { type: "object" }, code: net });
   await call("forge_add_tests", { name: "net_probe", tests: [1, 2, 3].map((n) => ({ name: `t${n}`, input: {}, expect: 200 })) });
+  await approve("net_probe");
   check("sandbox blocks network", !!(await call("forge_publish", { name: "net_probe" })).isError);
+  const reviews = readFileSync(path.join(registry, "log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l))
+    .filter((e) => e.event === "reviewed");
+  check("reviewed events logged", reviews.length === 5 && reviews.filter((e) => !e.approved).length === 1
+    && reviews.every((e) => e.tool && e.version && typeof e.notes === "string"));
   console.log(`\nAll ${step} checks passed.`);
 } finally {
   await client.close();

@@ -20,7 +20,7 @@ A self-extending agent. Claude Code (in `playground/`) gets new MCP tools built 
 - `src/registry.ts`: file-based registry. `registry/<name>/meta.json` plus `registry/<name>/v<N>/{tool.ts,tests.json}`. Append-only event log in `registry/log.jsonl`. Location is overridable with `FORGE_REGISTRY`.
 - `src/sandbox.ts`: spawns `docker run` with `--network none --read-only --cap-drop ALL`, memory/CPU/pids limits, and a timeout that kills the container. Code and input go in over stdin; the result comes back on a stdout line prefixed `__FORGE_RESULT__`.
 - `sandbox/runner.mjs`: runs inside the container on Node 24, which strips TypeScript types natively.
-- `playground/`: the agent's world. `.claude/agents/tool-builder.md` and `tool-tester.md` are the subagents. The tester's tool list deliberately excludes `forge_inspect`. `.claude/settings.json` denies Bash/Write/Edit so the agent must build tools.
+- `playground/`: the agent's world. `.claude/agents/tool-builder.md`, `tool-tester.md` and `tool-reviewer.md` are the subagents. The tester's tool list deliberately excludes `forge_inspect`; only the reviewer has `forge_review`, and it has no `forge_create_tool`. `.claude/settings.json` denies Bash/Write/Edit so the agent must build tools.
 
 ## Rules for changing code
 
@@ -39,7 +39,7 @@ A self-extending agent. Claude Code (in `playground/`) gets new MCP tools built 
 
 ## Roadmap (do these in order, one per session)
 
-1. **Reviewer subagent** (`playground/.claude/agents/tool-reviewer.md`). Reads the draft with `forge_inspect` and checks for security problems, hidden I/O attempts, overfitting to examples, and whether the tool duplicates an existing one. Add `forge_review {name, approved, notes}`; `forge_publish` must require an approved review for the current draft. Log `reviewed` events.
+1. ~~**Reviewer subagent**~~ (done) (`playground/.claude/agents/tool-reviewer.md`). Reads the draft with `forge_inspect` and checks for security problems, hidden I/O attempts, overfitting to examples, and whether the tool duplicates an existing one. Add `forge_review {name, approved, notes}`; `forge_publish` must require an approved review for the current draft. Log `reviewed` events.
 2. **Librarian.** A `forge_find_similar` meta-tool (start simple: name and description similarity) plus a librarian subagent that proposes merging or generalizing near-duplicates. Merging creates a new version of the surviving tool and deprecates the others (new status `deprecated`, hidden from the tool list, still callable for old logs).
 3. **Gap logging.** A `forge_report_gap {task, missing_capability, decision: "build" | "compose" | "skip"}` meta-tool so the main agent records why it did or didn't build a tool. This is the data for "knowing when not to build".
 4. **Dashboard.** A small web app (`dashboard/`) that reads `registry/log.jsonl` and shows: tool count over time, publish success rate, fix rounds per tool, most-used tools, and a timeline of tool births and rejections. This is the demo for interviews.
