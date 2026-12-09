@@ -4,6 +4,18 @@ What happened when a real agent (Claude Code in `playground/`) used tool-forge. 
 
 ---
 
+## 2026-12-10: rows_to_markdown_table v2: safe column order by default
+
+**What happened.** This follows up the librarian entry's second open question. When `columns` is omitted, `rows_to_markdown_table` infers columns from row keys. But JavaScript lists integer-like keys ("2", "1") first, so a CSV header `2,1,name` rendered as `| 1 | 2 | name |`. The only protection was a note in a deprecation reason. The agent built v2 through the normal loop (run headless from `playground/`). Now, if `columns` is omitted and any key is a canonical non-negative integer string, the tool throws and asks for explicit `columns` instead of guessing. The description says so too. It published on the first try: 9 new tests plus v1's 22 as regression tests, with no fix rounds. The agent's live check on the `2,1,name` case got the new error, which shows up in the log as one intended failed call.
+
+**Why it mattered.** A rule that lived only in prose (a deprecation note) is now enforced by the tool. It fails loudly instead of silently reordering columns. v1's 22 tests passing as regression tests showed nothing else changed.
+
+**Still open.** The tester noted cases the spec doesn't cover: an empty-string key and `"1 "` with a trailing space. The reviewer noted the check is slightly broader than JavaScript's actual reordering: integer strings above 2^32−2 aren't reordered but now throw. That errs on the safe side.
+
+**What changed.** The tool lives in the agent's registry, not in this repository. The code change is one regex (`/^(0|[1-9][0-9]*)$/`) and a check on the column-inference branch.
+
+---
+
 ## 2026-12-10: Demo run results (tasks 1–6)
 
 **What happened.** The agent ran the six tasks from `playground/tasks.md` in order, starting from an empty registry.
@@ -54,7 +66,7 @@ That led to `parse_csv` v2, which added `column_name_template` and passed v1's t
 
 **Open questions.**
 - Should deprecation require *all* behaviour to match, or only tested behaviour? The chain is stricter than the old tool: it rejects duplicate or empty header names and text after a closing quote (`"a"b`), which the old tool accepted.
-- To call the chain correctly you must always pass `columns`, because JavaScript puts integer-like object keys first and would reorder those columns. That rule currently exists only in the deprecation note. `rows_to_markdown_table` should be safe by default instead.
+- To call the chain correctly you must always pass `columns`, because JavaScript puts integer-like object keys first and would reorder those columns. That rule existed only in the deprecation note; `rows_to_markdown_table` should be safe by default instead. *(Resolved: see the v2 entry above.)*
 
 **What changed.** The librarian shipped in commit `be68795`. `parse_csv` v2 and the deprecation live in the agent's registry, not in this repository.
 
