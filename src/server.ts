@@ -4,9 +4,10 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
-  NAME_RE, createDraft, getCode, getMeta, getTests, listTools, logEvent, saveMeta, saveTests, type Review,
+  NAME_RE, createDraft, getCode, getMeta, getTests, listTools, logEvent, readLog, saveMeta, saveTests, type Review,
 } from "./registry.js";
 import { runInSandbox, type TestCase } from "./sandbox.js";
+import { findSimilar, type ToolProfile } from "./similarity.js";
 
 // Never write to stdout in an MCP stdio server: it's the protocol channel. Log to stderr.
 const log = (...a: unknown[]) => console.error("[forge]", ...a);
@@ -17,8 +18,11 @@ const META_TOOLS = [
   {
     name: "forge_list",
     description:
-      "List every tool in the forge registry with status, version, usage and failure counts. Call this BEFORE building anything: reuse or combine existing tools when possible.",
-    inputSchema: { type: "object", properties: {} },
+      "List every tool in the forge registry with status, version, usage and failure counts. Call this BEFORE building anything: reuse or combine existing tools when possible. Deprecated tools are hidden unless include_deprecated is true.",
+    inputSchema: {
+      type: "object",
+      properties: { include_deprecated: { type: "boolean", description: "Also list deprecated tools. Default false." } },
+    },
   },
   {
     name: "forge_inspect",
@@ -95,9 +99,36 @@ const META_TOOLS = [
     },
   },
   {
+    name: "forge_find_similar",
+    description:
+      "Find published tools that likely overlap, by comparing names, descriptions and input schemas (a heuristic, not proof). Returns `pairs` (two tools that look alike, with a score and reasons) and `compositions` (a tool whose job looks covered by chaining two others). Give `name` to only check one tool (it may be a draft). Confirm any overlap by inspecting the tools' tests before acting.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Only report overlaps involving this tool." },
+        min_score: { type: "number", minimum: 0, maximum: 1, description: "Pair score threshold. Default 0.25." },
+      },
+    },
+  },
+  {
+    name: "forge_deprecate",
+    description:
+      "Retire a published tool in favour of one or more published replacements. The tool disappears from the tool list and forge_list, but stays callable through forge_run so old logs keep their meaning. Refused if any replacement doesn't exist, isn't published, or is itself deprecated. Any open draft of the tool is rejected.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        reason: { type: "string", description: "Why the replacements fully cover this tool." },
+        replaced_by: { type: "array", items: { type: "string" }, minItems: 1 },
+        deprecated_by: { type: "string", description: 'Who is deprecating it, e.g. "tool-librarian". Default "unspecified".' },
+      },
+      required: ["name", "reason", "replaced_by"],
+    },
+  },
+  {
     name: "forge_run",
     description:
-      "Call a published tool by name. Use this if a freshly published tool doesn't appear in your tool list yet.",
+      "Call a published tool by name, including a deprecated one. Use this if a freshly published tool doesn't appear in your tool list yet.",
     inputSchema: {
       type: "object",
       properties: { name: { type: "string" }, input: { type: "object" } },
@@ -148,8 +179,43 @@ async function callPublished(name: string, input: unknown): Promise<Reply> {
   meta.calls += 1;
   if (!res.ok) meta.failures += 1;
   await saveMeta(meta);
-  await logEvent("call", { tool: name, version: meta.published, ok: res.ok, error: res.error });
-  return res.ok ? ok(res.result) : fail(`Tool "${name}" failed: ${res.error}`);
+  await logEvent("call", {
+    tool: name, version: meta.published, ok: res.ok, error: res.error, ...(meta.deprecated ? { deprecated: true } : {}),
+  });
+  const reply = res.ok ? ok(res.result) : fail(`Tool "${name}" failed: ${res.error}`);
+  if (meta.deprecated) {
+    reply.content.push({
+      type: "text",
+      text: `Note: "${name}" is deprecated (${meta.deprecated.reason}). Use ${meta.deprecated.replacedBy.join(" + ")} instead.`,
+    });
+  }
+  return reply;
+}
+
+const LIBRARIAN_EVERY = 3;
+
+/** New tools published since the last full forge_find_similar sweep. */
+async function newToolsSinceSweep() {
+  const events = await readLog();
+  let n = 0;
+  for (const e of events) {
+    if (e.event === "similarity_checked" && e.scope === "all") n = 0;
+    else if (e.event === "published" && e.new_tool === true) n++;
+  }
+  return n;
+}
+
+async function similarityProfiles(focus?: string): Promise<ToolProfile[]> {
+  const tools = await listTools();
+  const profiles = tools
+    .filter((m) => m.published !== null && !m.deprecated)
+    .map((m) => ({ name: m.name, description: m.versions[m.published!].description, inputSchema: m.versions[m.published!].inputSchema }));
+  // A focus tool that only exists as a draft is compared too, so overlap can be caught before publishing.
+  const f = focus ? tools.find((m) => m.name === focus) : undefined;
+  if (f && !profiles.some((p) => p.name === f.name) && f.draft !== null && !f.deprecated) {
+    profiles.push({ name: f.name, description: f.versions[f.draft].description, inputSchema: f.versions[f.draft].inputSchema });
+  }
+  return profiles;
 }
 
 // ---------- meta-tool handlers ----------
@@ -157,22 +223,74 @@ async function callPublished(name: string, input: unknown): Promise<Reply> {
 async function handleMeta(tool: string, args: Record<string, unknown>, server: Server): Promise<Reply> {
   switch (tool) {
     case "forge_list": {
-      const tools = await listTools();
-      if (tools.length === 0) return ok("The registry is empty. No tools have been built yet.");
-      return ok(
-        tools.map((m) => {
-          const v = m.versions[m.published ?? m.draft ?? 0];
-          return {
-            name: m.name,
-            description: v?.description,
-            published_version: m.published,
-            open_draft: m.draft,
-            draft_review: m.draft === null ? undefined : reviewState(m.versions[m.draft].review),
-            calls: m.calls,
-            failures: m.failures,
-          };
-        }),
-      );
+      const includeDeprecated = z.boolean().optional().parse(args.include_deprecated) ?? false;
+      const all = await listTools();
+      const tools = includeDeprecated ? all : all.filter((m) => !m.deprecated);
+      const hidden = all.length - tools.length;
+      if (tools.length === 0) {
+        return ok("The registry is empty. No tools have been built yet." + (hidden ? ` (${hidden} deprecated tools hidden.)` : ""));
+      }
+      const list = tools.map((m) => {
+        const v = m.versions[m.published ?? m.draft ?? 0];
+        return {
+          name: m.name,
+          description: v?.description,
+          published_version: m.published,
+          open_draft: m.draft,
+          draft_review: m.draft === null ? undefined : reviewState(m.versions[m.draft].review),
+          deprecated: m.deprecated ? { reason: m.deprecated.reason, replaced_by: m.deprecated.replacedBy, by: m.deprecated.by } : undefined,
+          calls: m.calls,
+          failures: m.failures,
+        };
+      });
+      return ok(hidden ? { tools: list, deprecated_hidden: hidden } : list);
+    }
+
+    case "forge_find_similar": {
+      const a = z.object({ name: Name.optional(), min_score: z.number().min(0).max(1).optional() }).parse(args);
+      if (a.name) await requireMeta(a.name);
+      const result = findSimilar(await similarityProfiles(a.name), { name: a.name, minScore: a.min_score });
+      await logEvent("similarity_checked", {
+        scope: a.name ?? "all", pairs: result.pairs.length, compositions: result.compositions.length,
+      });
+      if (!result.pairs.length && !result.compositions.length) return ok("No likely overlaps found.");
+      return ok({ ...result, note: "Heuristic only. Compare the tools' tests before deprecating anything." });
+    }
+
+    case "forge_deprecate": {
+      const a = z
+        .object({
+          name: Name,
+          reason: z.string().trim().min(10, "explain why the replacements cover this tool"),
+          replaced_by: z.array(Name).min(1, "name at least one replacement"),
+          deprecated_by: z.string().trim().min(1).max(60).optional(),
+        })
+        .parse(args);
+      const meta = await requireMeta(a.name);
+      if (meta.deprecated) return fail(`"${a.name}" is already deprecated.`);
+      if (meta.published === null) return fail(`"${a.name}" was never published; use forge_reject for an unpublished draft.`);
+      const replacements = [...new Set(a.replaced_by)];
+      for (const r of replacements) {
+        if (r === a.name) return fail(`"${a.name}" cannot replace itself.`);
+        const rm = await getMeta(r);
+        if (!rm) return fail(`Replacement "${r}" does not exist.`);
+        if (rm.published === null) return fail(`Replacement "${r}" is not published.`);
+        if (rm.deprecated) return fail(`Replacement "${r}" is itself deprecated.`);
+      }
+      if (meta.draft !== null) {
+        const d = meta.draft;
+        meta.versions[d].status = "rejected";
+        meta.versions[d].rejectReason = "tool deprecated";
+        meta.draft = null;
+        await logEvent("rejected", { tool: a.name, version: d, reason: "tool deprecated" });
+      }
+      const by = a.deprecated_by ?? "unspecified";
+      meta.versions[meta.published].status = "deprecated";
+      meta.deprecated = { at: new Date().toISOString(), by, reason: a.reason, replacedBy: replacements, version: meta.published };
+      await saveMeta(meta);
+      await logEvent("deprecated", { tool: a.name, version: meta.published, by, reason: a.reason, replaced_by: replacements });
+      await server.sendToolListChanged().catch(() => {});
+      return ok(`Deprecated "${a.name}" in favour of ${replacements.join(" + ")}. It is hidden from the tool list but still callable through forge_run.`);
     }
 
     case "forge_inspect": {
@@ -180,7 +298,9 @@ async function handleMeta(tool: string, args: Record<string, unknown>, server: S
       const meta = await requireMeta(name);
       const show = async (v: number | null) =>
         v === null ? null : { ...meta.versions[v], code: await getCode(name, v), tests: await getTests(name, v) };
-      const result = { name, published: await show(meta.published), draft: await show(meta.draft) };
+      const result = {
+        name, deprecated: meta.deprecated, published: await show(meta.published), draft: await show(meta.draft),
+      };
       if (meta.draft !== null && !meta.versions[meta.draft].inspectedAt) {
         meta.versions[meta.draft].inspectedAt = new Date().toISOString();
         await saveMeta(meta);
@@ -218,6 +338,9 @@ async function handleMeta(tool: string, args: Record<string, unknown>, server: S
         })
         .parse(args);
       const before = await getMeta(a.name);
+      if (before?.deprecated) {
+        return fail(`"${a.name}" is deprecated; improve ${before.deprecated.replacedBy.join(" or ")} instead.`);
+      }
       const carriedTests = before?.draft != null ? await getTests(a.name, before.draft) : [];
       const meta = await createDraft(a.name, a.description, a.input_schema, a.code);
       if (carriedTests.length) await saveTests(a.name, meta.draft!, carriedTests);
@@ -269,15 +392,22 @@ async function handleMeta(tool: string, args: Record<string, unknown>, server: S
         return fail(`Draft v${draft} of "${name}" did NOT pass. It stays a draft.`, report);
       }
 
+      const newTool = meta.published === null;
       if (meta.published !== null) meta.versions[meta.published].status = "superseded";
       meta.versions[draft].status = "published";
       meta.versions[draft].publishedAt = new Date().toISOString();
       meta.published = draft;
       meta.draft = null;
       await saveMeta(meta);
-      await logEvent("published", { tool: name, version: draft, tests: report.total });
+      await logEvent("published", { tool: name, version: draft, tests: report.total, new_tool: newTool });
       await server.sendToolListChanged().catch(() => {});
-      return ok(`Published "${name}" v${draft} (${report.total}/${report.total} tests passed). It is now callable as "${name}" or via forge_run.`);
+      const sinceSweep = await newToolsSinceSweep();
+      return ok(
+        `Published "${name}" v${draft} (${report.total}/${report.total} tests passed). It is now callable as "${name}" or via forge_run.` +
+          (sinceSweep >= LIBRARIAN_EVERY
+            ? ` ${sinceSweep} new tools have been published since the last librarian sweep: delegate to tool-librarian now.`
+            : ""),
+      );
     }
 
     case "forge_reject": {
@@ -311,7 +441,7 @@ const server = new Server(
 
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   const published = (await listTools())
-    .filter((m) => m.published !== null)
+    .filter((m) => m.published !== null && !m.deprecated)
     .map((m) => {
       const v = m.versions[m.published!];
       return { name: m.name, description: `[forged v${v.version}] ${v.description}`, inputSchema: v.inputSchema };

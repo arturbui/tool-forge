@@ -85,6 +85,51 @@ try {
     .filter((e) => e.event === "reviewed");
   check("reviewed events logged", reviews.length === 5 && reviews.filter((e) => !e.approved).length === 1
     && reviews.every((e) => e.tool && e.version && typeof e.notes === "string"));
+
+  // ---------- librarian: similarity, deprecation ----------
+  const publishNew = async (name: string, description: string, input_schema: object, code: string, t: object[]) => {
+    await call("forge_create_tool", { name, description, input_schema, code });
+    await call("forge_add_tests", { name, tests: t });
+    await approve(name);
+    return call("forge_publish", { name });
+  };
+  const dup = await publishNew("make_slug", "Convert text into a URL slug.", schema, fixed, tests);
+  check("duplicate tool publishes (2nd new tool)", !dup.isError && !text(dup).includes("tool-librarian"), text(dup));
+  const wc = `export default function (i: { text: string }) { return i.text.trim() ? i.text.trim().split(/\\s+/).length : 0; }`;
+  const third = await publishNew("word_count", "Count the words in a piece of text, split on whitespace.", schema, wc,
+    [{ name: "two", input: { text: "a b" }, expect: 2 }, { name: "empty", input: { text: " " }, expect: 0 }, { name: "one", input: { text: "x" }, expect: 1 }]);
+  check("3rd new tool prompts a librarian sweep", !third.isError && text(third).includes("tool-librarian"), text(third));
+  const sim = JSON.parse(text(await call("forge_find_similar", {})));
+  check("find_similar flags the duplicate pair",
+    sim.pairs.length === 1 && [sim.pairs[0].a, sim.pairs[0].b].sort().join() === "make_slug,slugify" && sim.pairs[0].reasons.length > 0,
+    JSON.stringify(sim));
+  check("find_similar scoped to one tool", text(await call("forge_find_similar", { name: "word_count" })).includes("No likely overlaps"));
+  check("deprecation refused: missing replacement",
+    text(await call("forge_deprecate", { name: "make_slug", reason: "slugify does the same", replaced_by: ["no_such_tool"] })).includes("does not exist"));
+  check("deprecation refused: unpublished replacement",
+    text(await call("forge_deprecate", { name: "make_slug", reason: "slugify does the same", replaced_by: ["net_probe"] })).includes("not published"));
+  check("deprecation refused: tool never published",
+    !!(await call("forge_deprecate", { name: "net_probe", reason: "never worked anyway", replaced_by: ["slugify"] })).isError);
+  const changesBefore = listChanged;
+  const dep = await call("forge_deprecate", {
+    name: "make_slug", reason: "slugify passes every make_slug test", replaced_by: ["slugify"], deprecated_by: "tool-librarian",
+  });
+  check("deprecation accepted", !dep.isError, text(dep));
+  await new Promise((r) => setTimeout(r, 200));
+  check("deprecation sends list_changed", listChanged > changesBefore);
+  const names = (await client.listTools()).tools.map((t) => t.name);
+  check("deprecated tool hidden from tool list", !names.includes("make_slug") && names.includes("slugify"));
+  check("deprecated tool hidden from forge_list", !text(await call("forge_list", {})).includes("make_slug"));
+  const withDep = text(await call("forge_list", { include_deprecated: true }));
+  check("include_deprecated shows it, with replacement", withDep.includes("make_slug") && withDep.includes('"tool-librarian"'));
+  const old = await call("forge_run", { name: "make_slug", input: { text: " A  b " } });
+  check("forge_run still works on a deprecated tool", !old.isError && text(old) === "a-b" && old.content[1]?.text.includes("slugify"));
+  check("no new drafts of a deprecated tool",
+    text(await call("forge_create_tool", { name: "make_slug", description: "Convert text into a URL slug.", input_schema: schema, code: fixed })).includes("deprecated"));
+  const log = readFileSync(path.join(registry, "log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const depEv = log.filter((e) => e.event === "deprecated");
+  check("deprecated event logged", depEv.length === 1 && depEv[0].tool === "make_slug" && depEv[0].by === "tool-librarian"
+    && depEv[0].replaced_by.join() === "slugify" && log.some((e) => e.event === "call" && e.tool === "make_slug" && e.deprecated === true));
   console.log(`\nAll ${step} checks passed.`);
 } finally {
   await client.close();

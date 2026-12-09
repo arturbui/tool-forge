@@ -19,12 +19,16 @@ const okCalls = calls.filter((c) => c.ok).length;
 const byTool = new Map<string, number>();
 for (const c of calls) byTool.set(c.tool!, (byTool.get(c.tool!) ?? 0) + 1);
 
-console.log(`Tools published:        ${published.size}`);
+const deprecated = new Set(events.filter((e) => e.event === "deprecated").map((e) => e.tool));
+const active = [...published].filter((t) => !deprecated.has(t)).length;
+
+console.log(`Tools published:        ${published.size} (${active} active, ${deprecated.size} deprecated)`);
 console.log(`Drafts created:         ${count("draft_created")}`);
 console.log(`Failed publish attempts: ${count("publish_failed")}`);
 const reviews = events.filter((e) => e.event === "reviewed");
 console.log(`Reviews:                ${reviews.length} (${reviews.filter((r) => !r.approved).length} requested changes)`);
 console.log(`Rejected drafts:        ${count("rejected")}`);
+console.log(`Librarian sweeps:       ${events.filter((e) => e.event === "similarity_checked" && (e as { scope?: string }).scope === "all").length}`);
 console.log(`Tool calls:             ${calls.length} (${calls.length ? Math.round((100 * okCalls) / calls.length) : 0}% succeeded)`);
 console.log(`Publish success rate:   ${published.size ? Math.round((100 * published.size) / (published.size + count("publish_failed"))) : 0}%`);
 console.log("\nMost used tools:");

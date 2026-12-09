@@ -11,7 +11,7 @@ const LOG_FILE = path.join(ROOT, "log.jsonl");
 
 export const NAME_RE = /^[a-z][a-z0-9_]{2,40}$/;
 
-export type VersionStatus = "draft" | "published" | "rejected" | "superseded";
+export type VersionStatus = "draft" | "published" | "rejected" | "superseded" | "deprecated";
 
 export interface VersionInfo {
   version: number;
@@ -41,6 +41,18 @@ export interface ToolMeta {
   versions: Record<string, VersionInfo>;
   calls: number;
   failures: number;
+  /** Set when the tool is retired: hidden from tool lists, still callable through forge_run. */
+  deprecated?: Deprecation;
+}
+
+export interface Deprecation {
+  at: string;
+  /** Self-reported by the caller (e.g. "tool-librarian"); the server can't verify identity. */
+  by: string;
+  reason: string;
+  replacedBy: string[];
+  /** The published version at the time of deprecation. */
+  version: number;
 }
 
 const toolDir = (name: string) => path.join(ROOT, name);
@@ -63,6 +75,15 @@ async function writeJson(file: string, data: unknown) {
 export async function logEvent(event: string, data: Record<string, unknown> = {}) {
   await fs.mkdir(ROOT, { recursive: true });
   await fs.appendFile(LOG_FILE, JSON.stringify({ ts: new Date().toISOString(), event, ...data }) + "\n", "utf8");
+}
+
+export async function readLog(): Promise<Record<string, unknown>[]> {
+  try {
+    const raw = await fs.readFile(LOG_FILE, "utf8");
+    return raw.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+  } catch {
+    return [];
+  }
 }
 
 export async function getMeta(name: string): Promise<ToolMeta | null> {

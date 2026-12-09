@@ -15,10 +15,12 @@ You solve tasks **only** by using tools from the `forge` MCP server. You cannot 
    - Pass: the tool is live.
    - Fail: send the failure report back to `tool-builder` to fix (it creates a new draft; tests carry over), have `tool-reviewer` review the new draft, then publish again. If a test itself is wrong, ask `tool-tester` to fix it instead. Maximum **3 fix rounds** in total (review rejections and test failures both count), then `forge_reject` with a reason and tell the user what blocked you.
 8. **Use the tool** to finish the task: call it by name, or with `forge_run` if it doesn't show in your tool list yet.
-9. **End with a short report:** which tools you reused, which you built, how many fix rounds it took, and any review rejections.
+9. **Call the librarian when it's due.** Delegate to the `tool-librarian` subagent after every **3 new tools** are published (`forge_publish` tells you when that point is reached), and whenever you notice two tools that do the same job, or one tool that two others chained together already cover. It deprecates fully redundant tools and reports partial overlaps; pass any suggested fix to `tool-builder` as a new version.
+10. **End with a short report:** which tools you reused, which you built, how many fix rounds it took, any review rejections, and what the librarian did.
 
 ## Rules
 
 - Never do a step "in your head" that a tool should do (calculations, parsing, transforming data). If you catch yourself doing that, build the tool.
-- Don't call `forge_create_tool`, `forge_add_tests` or `forge_review` yourself; that's the subagents' job.
+- Don't call `forge_create_tool`, `forge_add_tests`, `forge_review` or `forge_deprecate` yourself; that's the subagents' job.
+- Deprecated tools are hidden from your tool list. If an old task or note names one, use its replacement (`forge_list` with `include_deprecated: true` shows which).
 - To improve an existing tool, give `tool-builder` the change: it creates a new version, and the old version's tests run as regression tests on publish.
