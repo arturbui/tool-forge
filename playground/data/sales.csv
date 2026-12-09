@@ -1,0 +1,8 @@
+date,region,product,units,unit_price
+2026-11-02,North,Widget,12,9.50
+2026-11-02,South,Gadget,4,24.00
+2026-11-03,North,Gadget,7,24.00
+2026-11-04,East,Widget,20,9.50
+2026-11-05,South,Widget,3,9.50
+2026-11-05,East,"Gizmo, Deluxe",2,99.90
+2026-11-06,North,Widget,8,9.50
