@@ -24,6 +24,11 @@ export interface VersionInfo {
   lastTestReport?: unknown;
   /** Set when forge_inspect shows this version's code; a review is only accepted after that. */
   inspectedAt?: string;
+  /**
+   * Most tests this draft has ever had (carried over to fix drafts). Only
+   * forge_remove_tests (deliberate, with a logged reason) lowers it; forge_publish refuses a draft below it.
+   */
+  maxTests?: number;
   /** Latest review of this version. Code is immutable per version, so a new draft starts unreviewed. */
   review?: Review;
 }

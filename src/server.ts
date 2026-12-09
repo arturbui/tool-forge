@@ -47,11 +47,16 @@ const META_TOOLS = [
   {
     name: "forge_add_tests",
     description:
-      "Attach test cases to a tool's current draft (replaces any existing draft tests). At least 3 tests, including edge cases. Each test: {name, input, expect} for an exact deep-equal result, or {name, input, expectError: true}.",
+      "Add test cases to a tool's current draft. By default (mode \"append\") the tests are ADDED to the draft's existing tests, and a test whose name already exists is refused. mode \"replace\" overwrites the existing tests that have the same names (to correct a wrong test) and adds any new ones; it never deletes a test. Removing tests is a separate, logged step (forge_remove_tests). The reply states the draft's test count and lists its test names. The draft needs at least 3 tests in total to publish. Each test: {name, input, expect} for an exact deep-equal result, or {name, input, expectError: true}.",
     inputSchema: {
       type: "object",
       properties: {
         name: { type: "string" },
+        mode: {
+          type: "string",
+          enum: ["append", "replace"],
+          description: 'Default "append": add to the existing tests. "replace": overwrite same-named tests, add the rest, delete nothing.',
+        },
         tests: {
           type: "array",
           items: {
@@ -67,6 +72,20 @@ const META_TOOLS = [
         },
       },
       required: ["name", "tests"],
+    },
+  },
+  {
+    name: "forge_remove_tests",
+    description:
+      "Delete named tests from a tool's current draft, with a reason (logged). For the main agent only, when a test contradicts the spec or tests something out of scope; to correct a test, prefer forge_add_tests mode \"replace\". This is the only way to lower the draft's test count: forge_publish refuses a draft that lost tests any other way.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        test_names: { type: "array", items: { type: "string" }, minItems: 1 },
+        reason: { type: "string", description: "Why these tests should go." },
+      },
+      required: ["name", "test_names", "reason"],
     },
   },
   {
@@ -149,8 +168,9 @@ const Tests = z
       expectError: z.boolean().optional(),
     }),
   )
-  .min(3, "add at least 3 tests")
+  .min(1, "give at least one test")
   .max(50);
+const MAX_TESTS = 200;
 
 // ---------- helpers ----------
 
@@ -342,8 +362,15 @@ async function handleMeta(tool: string, args: Record<string, unknown>, server: S
         return fail(`"${a.name}" is deprecated; improve ${before.deprecated.replacedBy.join(" or ")} instead.`);
       }
       const carriedTests = before?.draft != null ? await getTests(a.name, before.draft) : [];
+      const carriedMax = before?.draft != null ? before.versions[before.draft].maxTests : undefined;
       const meta = await createDraft(a.name, a.description, a.input_schema, a.code);
       if (carriedTests.length) await saveTests(a.name, meta.draft!, carriedTests);
+      // The high-water mark travels with the tests, so a fix draft can't quietly lose any either.
+      const max = Math.max(carriedMax ?? 0, carriedTests.length);
+      if (max > 0) {
+        meta.versions[meta.draft!].maxTests = max;
+        await saveMeta(meta);
+      }
       await logEvent("draft_created", { tool: a.name, version: meta.draft });
       return ok(
         `Draft v${meta.draft} of "${a.name}" saved.` +
@@ -355,15 +382,76 @@ async function handleMeta(tool: string, args: Record<string, unknown>, server: S
 
     case "forge_add_tests": {
       const name = Name.parse(args.name);
+      const mode = z.enum(["append", "replace"]).optional().parse(args.mode) ?? "append";
       const tests = Tests.parse(args.tests) as TestCase[];
       for (const t of tests) {
         if (!t.expectError && !("expect" in t)) throw new Error(`Test "${t.name}" needs either expect or expectError: true`);
       }
+      const dupInCall = tests.map((t) => t.name).filter((n, i, all) => all.indexOf(n) !== i);
+      if (dupInCall.length) return fail(`Test names must be unique; repeated in this call: ${[...new Set(dupInCall)].join(", ")}`);
       const meta = await requireMeta(name);
-      if (meta.draft === null) return fail(`"${name}" has no open draft to attach tests to.`);
-      await saveTests(name, meta.draft, tests);
-      await logEvent("tests_added", { tool: name, version: meta.draft, count: tests.length });
-      return ok(`Saved ${tests.length} tests to draft v${meta.draft} of "${name}".`);
+      const v = meta.draft;
+      if (v === null) return fail(`"${name}" has no open draft to attach tests to.`);
+
+      const existing = await getTests(name, v);
+      const existingNames = new Set(existing.map((t) => t.name));
+      const clash = tests.filter((t) => existingNames.has(t.name)).map((t) => t.name);
+      if (mode === "append" && clash.length) {
+        return fail(
+          `Draft v${v} already has tests named ${clash.map((n) => `"${n}"`).join(", ")}. Nothing was saved. ` +
+            `Rename them, or use mode "replace" to overwrite those tests.`,
+        );
+      }
+      // Neither mode ever deletes a test: replace overwrites same-named tests in place and adds the rest.
+      const byName = new Map(tests.map((t) => [t.name, t]));
+      const next = [...existing.map((t) => byName.get(t.name) ?? t), ...tests.filter((t) => !existingNames.has(t.name))];
+      const added = tests.length - clash.length;
+      if (next.length > MAX_TESTS) return fail(`A draft can have at most ${MAX_TESTS} tests; this call would make ${next.length}.`);
+
+      await saveTests(name, v, next);
+      const info = meta.versions[v];
+      info.maxTests = Math.max(info.maxTests ?? 0, next.length);
+      await saveMeta(meta);
+      await logEvent("tests_added", {
+        tool: name, version: v, count: tests.length, mode, total: next.length, added, replaced: clash.length,
+        ...(clash.length ? { replaced_names: clash } : {}),
+      });
+      return ok(
+        `Draft v${v} now has ${next.length} tests (${added} added, ${clash.length} replaced).\n` +
+          `Tests: ${next.map((t) => t.name).join(" | ")}`,
+      );
+    }
+
+    case "forge_remove_tests": {
+      const a = z
+        .object({
+          name: Name,
+          test_names: z.array(z.string().min(1)).min(1, "name at least one test to remove"),
+          reason: z.string().trim().min(10, "explain why these tests should go"),
+        })
+        .parse(args);
+      const meta = await requireMeta(a.name);
+      const v = meta.draft;
+      if (v === null) return fail(`"${a.name}" has no open draft.`);
+      const existing = await getTests(a.name, v);
+      const toRemove = new Set(a.test_names);
+      const unknown = [...toRemove].filter((n) => !existing.some((t) => t.name === n));
+      if (unknown.length) {
+        return fail(`Draft v${v} has no tests named ${unknown.map((n) => `"${n}"`).join(", ")}. Nothing was removed.`);
+      }
+      const next = existing.filter((t) => !toRemove.has(t.name));
+      await saveTests(a.name, v, next);
+      // The only way to lower the high-water mark: a deliberate, logged removal with a reason.
+      meta.versions[v].maxTests = next.length;
+      await saveMeta(meta);
+      await logEvent("tests_removed", {
+        tool: a.name, version: v, before: existing.length, after: next.length, removed: [...toRemove], reason: a.reason,
+      });
+      return ok(
+        `Removed ${toRemove.size} tests from draft v${v} of "${a.name}". It now has ${next.length} tests.` +
+          (next.length < 3 ? " It needs at least 3 to publish." : "") +
+          `\nTests: ${next.map((t) => t.name).join(" | ")}`,
+      );
     }
 
     case "forge_publish": {
@@ -373,6 +461,13 @@ async function handleMeta(tool: string, args: Record<string, unknown>, server: S
       if (draft === null) return fail(`"${name}" has no open draft.`);
       const newTests = await getTests(name, draft);
       if (newTests.length < 3) return fail(`Draft v${draft} has ${newTests.length} tests; add at least 3 with forge_add_tests first.`);
+      const maxTests = meta.versions[draft].maxTests ?? 0;
+      if (newTests.length < maxTests) {
+        return fail(
+          `Draft v${draft} of "${name}" has ${newTests.length} tests but had ${maxTests} earlier, and they were not removed with ` +
+            `forge_remove_tests. Re-add the missing tests, or remove them explicitly with a reason if dropping them is intended.`,
+        );
+      }
       const review = meta.versions[draft].review;
       if (!review) return fail(`Draft v${draft} of "${name}" has not been reviewed. It needs an approved forge_review first.`);
       if (!review.approved) return fail(`Draft v${draft} of "${name}" was rejected in review. Submit a new draft that addresses:\n${review.notes}`);

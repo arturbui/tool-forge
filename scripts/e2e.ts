@@ -1,6 +1,6 @@
 // End-to-end test: drives the real MCP server through an MCP client, using a throwaway registry.
 // Needs the sandbox image (npm run sandbox:build). Run with: npm test
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
@@ -71,7 +71,7 @@ try {
   check("forge_run works", text(await call("forge_run", { name: "slugify", input: { text: " A  b " } })) === "a-b");
   // v3 that breaks v2 behaviour must be blocked by regression tests
   await call("forge_create_tool", { name: "slugify", description: "Turn text into a URL slug.", input_schema: schema, code: buggy });
-  await call("forge_add_tests", { name: "slugify", tests: tests.slice(0, 1).concat(tests.slice(0, 1), tests.slice(0, 1)) });
+  await call("forge_add_tests", { name: "slugify", tests: [1, 2, 3].map((n) => ({ ...tests[0], name: `basic ${n}` })) });
   await approve("slugify");
   const reg = await call("forge_publish", { name: "slugify" });
   check("regression tests block a worse v3", !!reg.isError && text(reg).includes("[regression v2]"));
@@ -130,6 +130,61 @@ try {
   const depEv = log.filter((e) => e.event === "deprecated");
   check("deprecated event logged", depEv.length === 1 && depEv[0].tool === "make_slug" && depEv[0].by === "tool-librarian"
     && depEv[0].replaced_by.join() === "slugify" && log.some((e) => e.event === "call" && e.tool === "make_slug" && e.deprecated === true));
+
+  // ---------- forge_add_tests: append by default, explicit replace, no silent test loss ----------
+  const tc = `export default function (i: { text: string }): string {
+  if (typeof i?.text !== "string") throw new Error("text must be a string");
+  return i.text.toLowerCase().replace(/\\b\\w/g, (c) => c.toUpperCase());
+}`;
+  const T = {
+    t1: { name: "t1", input: { text: "hello world" }, expect: "Hello World" },
+    t2: { name: "t2", input: { text: "a" }, expect: "A" },
+    t3: { name: "t3", input: { text: "" }, expect: "" },
+    t4: { name: "t4", input: {}, expectError: true },
+    t5: { name: "t5", input: { text: "ABC def" }, expect: "Abc Def" },
+    t6: { name: "t6", input: { text: "x-ray" }, expect: "X-Ray" },
+  };
+  await call("forge_create_tool", { name: "title_case", description: "Capitalize the first letter of every word.", input_schema: schema, code: tc });
+  const first = text(await call("forge_add_tests", { name: "title_case", tests: [T.t1, T.t2, T.t3] }));
+  const second = text(await call("forge_add_tests", { name: "title_case", tests: [T.t4, T.t5] }));
+  check("two add_tests calls append", first.startsWith("Draft v1 now has 3 tests (3 added, 0 replaced)")
+    && second.startsWith("Draft v1 now has 5 tests (2 added, 0 replaced)"), second);
+  const dupName = await call("forge_add_tests", { name: "title_case", tests: [{ ...T.t6, name: "t2" }] });
+  const draftTests = () => call("forge_inspect", { name: "title_case" }).then((r) => JSON.parse(text(r)).draft.tests as { name: string }[]);
+  check("duplicate test name refused on append, nothing saved",
+    !!dupName.isError && text(dupName).includes('"t2"') && (await draftTests()).length === 5, text(dupName));
+  // Simulate the old bug: tests vanish without an explicit replace (e.g. the file is overwritten).
+  writeFileSync(path.join(registry, "title_case", "v1", "tests.json"), JSON.stringify([T.t1, T.t2, T.t3]));
+  await approve("title_case");
+  const shrunk = await call("forge_publish", { name: "title_case" });
+  check("publish blocked when tests dropped without forge_remove_tests", !!shrunk.isError && text(shrunk).includes("had 5 earlier"), text(shrunk));
+  const t2fixed = { name: "t2", input: { text: "b" }, expect: "B" };
+  const rep = text(await call("forge_add_tests", { name: "title_case", mode: "replace", tests: [t2fixed, T.t5, T.t6] }));
+  const afterRep = await draftTests() as { name: string; input: { text: string } }[];
+  check("replace overwrites same-named tests and deletes nothing", rep.startsWith("Draft v1 now has 5 tests (2 added, 1 replaced)")
+    && afterRep.map((t) => t.name).join() === "t1,t2,t3,t5,t6" && afterRep[1].input.text === "b", rep);
+  const unknownRm = await call("forge_remove_tests", { name: "title_case", test_names: ["t3", "nope"], reason: "testing unknown names" });
+  check("remove_tests refuses unknown names, removes nothing",
+    !!unknownRm.isError && text(unknownRm).includes('"nope"') && (await draftTests()).length === 5, text(unknownRm));
+  const rm = text(await call("forge_remove_tests", { name: "title_case", test_names: ["t3"], reason: "empty input is out of scope for this spec" }));
+  check("remove_tests removes named tests", rm.includes("It now has 4 tests") && (await draftTests()).map((t) => t.name).join() === "t1,t2,t5,t6", rm);
+  const removedEv = readFileSync(path.join(registry, "log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l))
+    .filter((e) => e.event === "tests_removed");
+  check("remove_tests logs tests_removed with the reason", removedEv.length === 1 && removedEv[0].tool === "title_case"
+    && removedEv[0].removed.join() === "t3" && removedEv[0].before === 5 && removedEv[0].after === 4
+    && removedEv[0].reason.includes("out of scope"), JSON.stringify(removedEv));
+  const afterRemove = await call("forge_publish", { name: "title_case" });
+  check("explicit removal allows publishing with fewer tests than before", !afterRemove.isError, text(afterRemove));
+  const agentTools = (file: string) => /^tools:(.*)$/m.exec(readFileSync(path.join("playground", ".claude", "agents", file), "utf8"))![1];
+  check("only the main agent can remove tests", ["tool-tester.md", "tool-builder.md", "tool-reviewer.md", "tool-librarian.md"]
+    .every((f) => !agentTools(f).includes("forge_remove_tests") && !/mcp__forge\s*(,|$)/.test(agentTools(f))));
+  await call("forge_create_tool", { name: "title_case", description: "Capitalize the first letter of every word.", input_schema: schema, code: tc });
+  await call("forge_add_tests", { name: "title_case", tests: [T.t1, T.t2, T.t5, T.t6] });
+  await call("forge_create_tool", { name: "title_case", description: "Capitalize the first letter of every word.", input_schema: schema, code: tc });
+  writeFileSync(path.join(registry, "title_case", "v3", "tests.json"), JSON.stringify([T.t1, T.t2, T.t5]));
+  await approve("title_case");
+  const carried = await call("forge_publish", { name: "title_case" });
+  check("fix drafts inherit the test high-water mark", !!carried.isError && text(carried).includes("had 4 earlier"), text(carried));
   console.log(`\nAll ${step} checks passed.`);
 } finally {
   await client.close();
