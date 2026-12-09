@@ -8,7 +8,10 @@ if (!existsSync(file)) {
   process.exit(0);
 }
 
-type Ev = { ts: string; event: string; tool?: string; ok?: boolean; approved?: boolean };
+type Ev = {
+  ts: string; event: string; tool?: string; ok?: boolean; approved?: boolean;
+  version?: number; gap_id?: string; decision?: string; new_tool?: boolean;
+};
 const events: Ev[] = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l));
 const count = (e: string) => events.filter((x) => x.event === e).length;
 
@@ -31,5 +34,15 @@ console.log(`Rejected drafts:        ${count("rejected")}`);
 console.log(`Librarian sweeps:       ${events.filter((e) => e.event === "similarity_checked" && (e as { scope?: string }).scope === "all").length}`);
 console.log(`Tool calls:             ${calls.length} (${calls.length ? Math.round((100 * okCalls) / calls.length) : 0}% succeeded)`);
 console.log(`Publish success rate:   ${published.size ? Math.round((100 * published.size) / (published.size + count("publish_failed"))) : 0}%`);
+// Gaps: why the agent built, extended, composed or skipped. A gap "led to a new tool" if a draft it
+// justified (or a fix draft reusing it) was published as a brand-new tool.
+const gaps = events.filter((e) => e.event === "gap_reported");
+const decisions = ["build", "extend", "compose", "skip"].map((d) => `${d} ${gaps.filter((g) => g.decision === d).length}`).join(", ");
+const gapOfDraft = new Map(events.filter((e) => e.event === "draft_created" && e.gap_id).map((e) => [`${e.tool}@${e.version}`, e.gap_id!]));
+const ledToNewTool = new Set(events.filter((e) => e.event === "published" && e.new_tool === true)
+  .map((e) => gapOfDraft.get(`${e.tool}@${e.version}`)).filter((g) => g !== undefined));
+const noNewTool = gaps.filter((g) => !ledToNewTool.has(g.gap_id!)).length;
+console.log(`Gaps reported:          ${gaps.length} (${decisions})`);
+console.log(`Gaps without a new tool: ${noNewTool}/${gaps.length}` + (gaps.length ? ` (${Math.round((100 * noNewTool) / gaps.length)}%)` : ""));
 console.log("\nMost used tools:");
 for (const [tool, n] of [...byTool].sort((a, b) => b[1] - a[1]).slice(0, 10)) console.log(`  ${tool.padEnd(30)} ${n}`);

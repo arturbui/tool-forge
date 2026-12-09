@@ -4,6 +4,18 @@ What happened when a real agent (Claude Code in `playground/`) used tool-forge. 
 
 ---
 
+## 2026-12-10: Gap logging: the agent has to say why it builds
+
+**What happened.** In the demo runs, the most interesting part was the agent's reasoning: reuse `parse_csv` here, extend `sort_rows` there, don't build anything for task 6. That reasoning only existed in chat transcripts, so a benchmark couldn't count it. Roadmap step 3 adds `forge_report_gap`. After `forge_list`, the main agent records the task, the missing capability, the tools it considered, a reason, and one of four decisions: `build`, `extend`, `compose` or `skip`. Each is logged as a `gap_reported` event with a `gap_id`.
+
+**Why it mattered.** A prompt rule alone would have been skipped whenever it was inconvenient, so it's enforced in code. `forge_create_tool` refuses a draft without a gap_id. A new tool needs a `build` gap. A new version of a published tool needs an `extend` gap that names that tool. A gap is valid only in the server session that reported it, and only for one tool. Fix drafts reuse the gap of the draft they replace. `compose` and `skip` unlock nothing, but they're recorded, and they're the data for "knowing when not to build". `npm run stats` now shows the decision breakdown and the share of gaps that didn't lead to a new tool.
+
+**Still open.** Nothing in code forces a `compose` or `skip` report: when the agent reuses tools without building, the gap is only as complete as its prompt discipline. The benchmark can compare the number of tasks with the number of tasks that have gaps to measure this. No real agent run has used the new step yet.
+
+**What changed.** `src/tools/report_gap.ts` (new), the `gap_id` check in `src/tools/create_tool.ts`, `gap_id` on `draft_created` events, the playground loop and builder instructions, `npm run stats`, and 12 new e2e checks (60 in total).
+
+---
+
 ## 2026-12-10: rows_to_markdown_table v2: safe column order by default
 
 **What happened.** This follows up the librarian entry's second open question. When `columns` is omitted, `rows_to_markdown_table` infers columns from row keys. But JavaScript lists integer-like keys ("2", "1") first, so a CSV header `2,1,name` rendered as `| 1 | 2 | name |`. The only protection was a note in a deprecation reason. The agent built v2 through the normal loop (run headless from `playground/`). Now, if `columns` is omitted and any key is a canonical non-negative integer string, the tool throws and asks for explicit `columns` instead of guessing. The description says so too. It published on the first try: 9 new tests plus v1's 22 as regression tests, with no fix rounds. The agent's live check on the `2,1,name` case got the new error, which shows up in the log as one intended failed call.

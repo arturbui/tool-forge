@@ -29,6 +29,8 @@ export interface VersionInfo {
    * forge_remove_tests (deliberate, with a logged reason) lowers it; forge_publish refuses a draft below it.
    */
   maxTests?: number;
+  /** The forge_report_gap that justified this draft (fix drafts reuse their predecessor's). */
+  gapId?: string;
   /** Latest review of this version. Code is immutable per version, so a new draft starts unreviewed. */
   review?: Review;
 }

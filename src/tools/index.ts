@@ -9,12 +9,14 @@ import * as list from "./list.js";
 import * as publish from "./publish.js";
 import * as reject from "./reject.js";
 import * as removeTests from "./remove_tests.js";
+import * as reportGap from "./report_gap.js";
 import * as review from "./review.js";
 import * as run from "./run.js";
 import type { MetaTool } from "./shared.js";
 
 export const META_TOOLS: readonly MetaTool[] = [
   list,
+  reportGap,
   inspect,
   createTool,
   addTests,
