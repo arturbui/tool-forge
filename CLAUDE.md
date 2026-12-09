@@ -22,6 +22,7 @@ A self-extending agent. Claude Code (in `playground/`) gets new MCP tools built 
 - `src/sandbox.ts`: spawns `docker run` with `--network none --read-only --cap-drop ALL`, memory/CPU/pids limits, and a timeout that kills the container. Code and input go in over stdin; the result comes back on a stdout line prefixed `__FORGE_RESULT__`.
 - `sandbox/runner.mjs`: runs inside the container on Node 24, which strips TypeScript types natively.
 - `playground/`: the agent's world. `.claude/agents/tool-builder.md`, `tool-tester.md`, `tool-reviewer.md` and `tool-librarian.md` are the subagents. The tester's tool list deliberately excludes `forge_inspect`; only the reviewer has `forge_review`, and it has no `forge_create_tool`; among the subagents, only the librarian has `forge_deprecate`. `.claude/settings.json` denies Bash/Write/Edit so the agent must build tools.
+- `graphify-out/`: a Graphify knowledge graph of this repo (`graph.html` to browse, `GRAPH_REPORT.md` for the summary, `graph.json` for queries; built excluding `node_modules`, `dist` and `registry`). It is regenerated after each roadmap step, so it may be slightly behind the code: trust the code when they disagree.
 
 ## Rules for changing code
 
