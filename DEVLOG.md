@@ -4,6 +4,25 @@ What happened when a real agent (Claude Code in `playground/`) used tool-forge. 
 
 ---
 
+## 2026-12-10: Did the meta-tool refactor show up in the graph?
+
+**What happened.** The first Graphify report (7d1ecd9) flagged `handleMeta()` in `src/server.ts` as a hub: 18 edges, one function for all 11 meta-tools. So `server.ts` was split into one module per meta-tool (7c1d4e4), and the graph was regenerated after roadmap step 3 (698d79c), with the same exclusions.
+
+| | Before (7d1ecd9) | After (698d79c) |
+|---|---|---|
+| Files / nodes / edges | 21 / 197 / 298 | 35 / 260 / 574 |
+| Meta-tools as code | one `handleMeta()` node, 18 edges | 12 modules, each with its own `handle()` (2–11 edges) |
+| Most connected code node | `handleMeta()` (18) | `ok()` (24), then `saveMeta()`, `logEvent()`, `requireMeta()`, `fail()` |
+
+**Why it mattered.** Yes, the split worked as intended. Each meta-tool is now a separate node, and the graph shows what each one touches: `forge_publish`'s handler has the most edges (registry, sandbox, review gate), `forge_run`'s the fewest. The new gap check is visible too: `create_tool.ts` → `getGap()` in `report_gap.ts`. The hub didn't disappear but moved to the shared helpers, the small functions every module calls, which is expected and harmless.
+
+**Still open.**
+- Clustering doesn't give each meta-tool its own community. 9 of the 12 share "Meta-Tool Handlers & Registry I/O", because they all use the same registry functions. `create_tool` and `report_gap` sit with the registry model, and `forge_list` with the server wiring.
+- The README's `forge_*` concept nodes still have no edges to the matching code modules. The graph knows about `forge_publish` the concept and `publish.ts` the module, but not that they're the same thing.
+- A correction to the first graph run: `server.ts` was in the registry community, not the docs community, as said at the time.
+
+---
+
 ## 2026-12-10: Gap logging: the agent has to say why it builds
 
 **What happened.** In the demo runs, the most interesting part was the agent's reasoning: reuse `parse_csv` here, extend `sort_rows` there, don't build anything for task 6. That reasoning only existed in chat transcripts, so a benchmark couldn't count it. Roadmap step 3 adds `forge_report_gap`. After `forge_list`, the main agent records the task, the missing capability, the tools it considered, a reason, and one of four decisions: `build`, `extend`, `compose` or `skip`. Each is logged as a `gap_reported` event with a `gap_id`.
