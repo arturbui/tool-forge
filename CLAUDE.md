@@ -16,7 +16,8 @@ A self-extending agent. Claude Code (in `playground/`) gets new MCP tools built 
 
 ## Architecture
 
-- `src/server.ts`: MCP server (low-level `Server` class, not `McpServer`, because tools are registered dynamically with raw JSON Schema). Meta-tools are `forge_*`; every published tool is exposed under its own name. Sends `notifications/tools/list_changed` on publish.
+- `src/server.ts`: MCP server (low-level `Server` class, not `McpServer`, because tools are registered dynamically with raw JSON Schema). It only wires MCP and dispatches: each `forge_*` meta-tool lives in its own module in `src/tools/` (exporting `definition` and `handle`), registered in `src/tools/index.ts`, with shared helpers in `src/tools/shared.ts`. Every published tool is exposed under its own name. Sends `notifications/tools/list_changed` on publish and deprecation.
+- Adding a meta-tool: create `src/tools/<name>.ts`, add it to `META_TOOLS` in `src/tools/index.ts` (array order is the `tools/list` order), and add e2e checks.
 - `src/similarity.ts`: the `forge_find_similar` heuristic (pure functions, no I/O).
 - `src/registry.ts`: file-based registry. `registry/<name>/meta.json` plus `registry/<name>/v<N>/{tool.ts,tests.json}`. Append-only event log in `registry/log.jsonl`. Location is overridable with `FORGE_REGISTRY`.
 - `src/sandbox.ts`: spawns `docker run` with `--network none --read-only --cap-drop ALL`, memory/CPU/pids limits, and a timeout that kills the container. Code and input go in over stdin; the result comes back on a stdout line prefixed `__FORGE_RESULT__`.

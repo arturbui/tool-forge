@@ -61,7 +61,8 @@ npm run stats
 
 | Part | What it does |
 |---|---|
-| `src/server.ts` | MCP server. Meta-tools (`forge_list`, `forge_inspect`, `forge_create_tool`, `forge_add_tests`, `forge_remove_tests`, `forge_review`, `forge_publish`, `forge_reject`, `forge_find_similar`, `forge_deprecate`, `forge_run`) plus every published, non-deprecated tool, exposed under its own name. Sends `tools/list_changed` when a tool goes live or is deprecated. |
+| `src/server.ts` | MCP server, wiring and dispatch only. Exposes the meta-tools plus every published, non-deprecated tool under its own name, and sends `tools/list_changed` when a tool goes live or is deprecated. |
+| `src/tools/` | One module per meta-tool (`forge_list`, `forge_inspect`, `forge_create_tool`, `forge_add_tests`, `forge_remove_tests`, `forge_review`, `forge_publish`, `forge_reject`, `forge_find_similar`, `forge_deprecate`, `forge_run`), each exporting its definition and handler. `index.ts` registers them; `shared.ts` holds the common helpers. |
 | `src/registry.ts` | Stores tools in `registry/<name>/v<N>/` (code + tests) with `meta.json`, and appends every event to `registry/log.jsonl`. |
 | `src/similarity.ts` | The overlap heuristic behind `forge_find_similar`: names, descriptions and input fields, no embeddings. |
 | `src/sandbox.ts` | Runs generated code in a throwaway container: `--network none`, read-only filesystem, 256 MB RAM, 0.5 CPU, 64 processes, all capabilities dropped, 30 s timeout. |
