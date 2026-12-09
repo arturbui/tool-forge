@@ -1,0 +1,128 @@
+{
+  "package.json": {
+    "mtime": 1796850272.0,
+    "seen": 1796855786.4659412,
+    "ast_hash": "139979a38bc9cb40c1d491f0d225ec91",
+    "semantic_hash": "139979a38bc9cb40c1d491f0d225ec91"
+  },
+  "playground/.claude/settings.json": {
+    "mtime": 1796850075.0,
+    "seen": 1796855786.4659472,
+    "ast_hash": "936bff456c6f982c8af001c553e73cfb",
+    "semantic_hash": "936bff456c6f982c8af001c553e73cfb"
+  },
+  "playground/.mcp.json": {
+    "mtime": 1796850075.0,
+    "seen": 1796855786.46595,
+    "ast_hash": "fc971af72536348269ff1990ef2f3748",
+    "semantic_hash": "fc971af72536348269ff1990ef2f3748"
+  },
+  "sandbox/runner.mjs": {
+    "mtime": 1796849981.0,
+    "seen": 1796855786.465951,
+    "ast_hash": "d288263bf6436f02a8b7d192d2de0aec",
+    "semantic_hash": "d288263bf6436f02a8b7d192d2de0aec"
+  },
+  "scripts/e2e.ts": {
+    "mtime": 1796854807.839125,
+    "seen": 1796855786.4659522,
+    "ast_hash": "35768fd6e371c6e2fb7fe6b19bc80a43",
+    "semantic_hash": "35768fd6e371c6e2fb7fe6b19bc80a43"
+  },
+  "scripts/smoke.ts": {
+    "mtime": 1796850081.0,
+    "seen": 1796855786.4659534,
+    "ast_hash": "2acb2269d65091dd2573c2c5c6b4dc2a",
+    "semantic_hash": "2acb2269d65091dd2573c2c5c6b4dc2a"
+  },
+  "scripts/stats.ts": {
+    "mtime": 1796853090.6771612,
+    "seen": 1796855786.4659543,
+    "ast_hash": "33a1b5450ecc8960ab55f57566d4d32d",
+    "semantic_hash": "33a1b5450ecc8960ab55f57566d4d32d"
+  },
+  "src/registry.ts": {
+    "mtime": 1796854762.1894367,
+    "seen": 1796855786.465955,
+    "ast_hash": "a57680513700c2840c71c9ab078f9a81",
+    "semantic_hash": "a57680513700c2840c71c9ab078f9a81"
+  },
+  "src/sandbox.ts": {
+    "mtime": 1796849991.0,
+    "seen": 1796855786.4659557,
+    "ast_hash": "e89e2a55535636b70f73a8d114cde128",
+    "semantic_hash": "e89e2a55535636b70f73a8d114cde128"
+  },
+  "src/server.ts": {
+    "mtime": 1796854749.7190247,
+    "seen": 1796855786.4659572,
+    "ast_hash": "f77fc1f08a99ce4ffe48987953d55b5d",
+    "semantic_hash": "f77fc1f08a99ce4ffe48987953d55b5d"
+  },
+  "src/similarity.ts": {
+    "mtime": 1796853220.2156942,
+    "seen": 1796855786.4659579,
+    "ast_hash": "da306d3f501b82af9e8078fadce2f300",
+    "semantic_hash": "da306d3f501b82af9e8078fadce2f300"
+  },
+  "tsconfig.json": {
+    "mtime": 1796850047.0,
+    "seen": 1796855786.465959,
+    "ast_hash": "35b90860647cf6b4384c60ed028a59f9",
+    "semantic_hash": "35b90860647cf6b4384c60ed028a59f9"
+  },
+  "CLAUDE.md": {
+    "mtime": 1796853276.5184312,
+    "seen": 1796855786.46596,
+    "ast_hash": "617a7bab25db6eeed613018b4eb2bf77",
+    "semantic_hash": "617a7bab25db6eeed613018b4eb2bf77"
+  },
+  "DEVLOG.md": {
+    "mtime": 1796855454.702764,
+    "seen": 1796855786.4659607,
+    "ast_hash": "d47c3134d1cdbc8b5072981c3fe87a52",
+    "semantic_hash": "d47c3134d1cdbc8b5072981c3fe87a52"
+  },
+  "README.md": {
+    "mtime": 1796855098.9489732,
+    "seen": 1796855786.4659615,
+    "ast_hash": "0373800fe4a6cea4daf254b246671e30",
+    "semantic_hash": "0373800fe4a6cea4daf254b246671e30"
+  },
+  "playground/.claude/agents/tool-builder.md": {
+    "mtime": 1796850075.0,
+    "seen": 1796855786.4659622,
+    "ast_hash": "c6b03cba971f066822412fb79ee7d976",
+    "semantic_hash": "c6b03cba971f066822412fb79ee7d976"
+  },
+  "playground/.claude/agents/tool-librarian.md": {
+    "mtime": 1796853076.9501789,
+    "seen": 1796855786.4659631,
+    "ast_hash": "922619a542055dff19cded5a8bab5005",
+    "semantic_hash": "922619a542055dff19cded5a8bab5005"
+  },
+  "playground/.claude/agents/tool-reviewer.md": {
+    "mtime": 1796851427.7757177,
+    "seen": 1796855786.4659638,
+    "ast_hash": "dc331fcfba927374736404ca32316ed3",
+    "semantic_hash": "dc331fcfba927374736404ca32316ed3"
+  },
+  "playground/.claude/agents/tool-tester.md": {
+    "mtime": 1796854762.3395407,
+    "seen": 1796855786.4659646,
+    "ast_hash": "a0e4551f2a2e1f0c733a3e5ebf971b17",
+    "semantic_hash": "a0e4551f2a2e1f0c733a3e5ebf971b17"
+  },
+  "playground/CLAUDE.md": {
+    "mtime": 1796854762.4649208,
+    "seen": 1796855786.4659653,
+    "ast_hash": "9aa263f3ea3611cc0115d43247d8c5eb",
+    "semantic_hash": "9aa263f3ea3611cc0115d43247d8c5eb"
+  },
+  "playground/tasks.md": {
+    "mtime": 1796850075.0,
+    "seen": 1796855786.465966,
+    "ast_hash": "c954291244c187c029cc7c0249cef6c2",
+    "semantic_hash": "c954291244c187c029cc7c0249cef6c2"
+  }
+}

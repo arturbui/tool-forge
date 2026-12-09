@@ -1,0 +1,1 @@
+{"excludes": ["node_modules", "dist", "registry"], "gitignore": true}
