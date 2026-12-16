@@ -1,0 +1,196 @@
+{"ts":"2026-11-02T09:00:44.766Z","event":"gap_reported","gap_id":"gap_001","task":"Read a CSV file into rows","missing_capability":"Read a CSV file into rows","decision":"build","tools_considered":[],"reason":"synthetic sample","task_id":"sample-1"}
+{"ts":"2026-11-02T09:01:40.708Z","event":"draft_created","tool":"parse_csv","version":1,"gap_id":"gap_001"}
+{"ts":"2026-11-02T09:02:29.385Z","event":"tests_added","tool":"parse_csv","version":1,"count":18,"mode":"append","total":18,"added":18,"replaced":0}
+{"ts":"2026-11-02T09:03:19.889Z","event":"reviewed","tool":"parse_csv","version":1,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-02T09:04:08.254Z","event":"published","tool":"parse_csv","version":1,"tests":18,"new_tool":true}
+{"ts":"2026-11-02T09:04:38.555Z","event":"call","tool":"parse_csv","version":1,"ok":true}
+{"ts":"2026-11-02T09:05:11.359Z","event":"call","tool":"parse_csv","version":1,"ok":true}
+{"ts":"2026-11-02T09:06:10.059Z","event":"call","tool":"parse_csv","version":1,"ok":true}
+{"ts":"2026-11-02T09:36:10.301Z","event":"gap_reported","gap_id":"gap_002","task":"Render rows as a Markdown table","missing_capability":"Render rows as a Markdown table","decision":"build","tools_considered":[],"reason":"synthetic sample","task_id":"sample-2"}
+{"ts":"2026-11-02T09:36:44.114Z","event":"draft_created","tool":"rows_to_markdown_table","version":1,"gap_id":"gap_002"}
+{"ts":"2026-11-02T09:37:12.828Z","event":"tests_added","tool":"rows_to_markdown_table","version":1,"count":15,"mode":"append","total":15,"added":15,"replaced":0}
+{"ts":"2026-11-02T09:38:08.250Z","event":"reviewed","tool":"rows_to_markdown_table","version":1,"approved":false,"notes":"Requested changes (synthetic): edge case not handled."}
+{"ts":"2026-11-02T09:39:02.004Z","event":"draft_created","tool":"rows_to_markdown_table","version":2,"gap_id":"gap_002"}
+{"ts":"2026-11-02T09:39:55.420Z","event":"tests_added","tool":"rows_to_markdown_table","version":2,"count":18,"mode":"append","total":18,"added":18,"replaced":0}
+{"ts":"2026-11-02T09:40:35.781Z","event":"reviewed","tool":"rows_to_markdown_table","version":2,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-02T09:41:10.429Z","event":"publish_failed","tool":"rows_to_markdown_table","version":2,"passed":17,"total":18,"error":"1 test failed (synthetic)"}
+{"ts":"2026-11-02T09:42:03.906Z","event":"draft_created","tool":"rows_to_markdown_table","version":3,"gap_id":"gap_002"}
+{"ts":"2026-11-02T09:42:30.634Z","event":"tests_added","tool":"rows_to_markdown_table","version":3,"count":20,"mode":"append","total":20,"added":20,"replaced":0}
+{"ts":"2026-11-02T09:43:21.575Z","event":"reviewed","tool":"rows_to_markdown_table","version":3,"approved":true,"notes":"Approved fix (synthetic)."}
+{"ts":"2026-11-02T09:44:19.138Z","event":"published","tool":"rows_to_markdown_table","version":3,"tests":20,"new_tool":true}
+{"ts":"2026-11-02T09:44:48.203Z","event":"call","tool":"rows_to_markdown_table","version":3,"ok":true}
+{"ts":"2026-11-02T09:45:35.228Z","event":"call","tool":"rows_to_markdown_table","version":3,"ok":true}
+{"ts":"2026-11-02T10:02:16.646Z","event":"gap_reported","gap_id":"gap_003","task":"CSV to Markdown","missing_capability":"CSV to Markdown","decision":"compose","tools_considered":["parse_csv","rows_to_markdown_table"],"reason":"synthetic sample","task_id":"sample-3"}
+{"ts":"2026-11-02T10:03:07.663Z","event":"call","tool":"parse_csv","version":1,"ok":true}
+{"ts":"2026-11-02T10:03:50.221Z","event":"call","tool":"parse_csv","version":1,"ok":true}
+{"ts":"2026-11-02T10:04:34.818Z","event":"call","tool":"rows_to_markdown_table","version":3,"ok":true}
+{"ts":"2026-11-02T10:05:21.907Z","event":"call","tool":"rows_to_markdown_table","version":3,"ok":true}
+{"ts":"2026-11-02T10:35:18.207Z","event":"gap_reported","gap_id":"gap_004","task":"Sum a column per group","missing_capability":"Sum a column per group","decision":"build","tools_considered":[],"reason":"synthetic sample","task_id":"sample-4"}
+{"ts":"2026-11-02T10:35:51.135Z","event":"draft_created","tool":"group_aggregate","version":1,"gap_id":"gap_004"}
+{"ts":"2026-11-02T10:36:44.422Z","event":"tests_added","tool":"group_aggregate","version":1,"count":24,"mode":"append","total":24,"added":24,"replaced":0}
+{"ts":"2026-11-02T10:37:24.000Z","event":"reviewed","tool":"group_aggregate","version":1,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-02T10:38:20.038Z","event":"published","tool":"group_aggregate","version":1,"tests":24,"new_tool":true}
+{"ts":"2026-11-02T10:39:13.679Z","event":"call","tool":"parse_csv","version":1,"ok":true}
+{"ts":"2026-11-02T10:39:39.470Z","event":"call","tool":"group_aggregate","version":1,"ok":true}
+{"ts":"2026-11-02T10:40:05.533Z","event":"call","tool":"group_aggregate","version":1,"ok":true}
+{"ts":"2026-11-02T10:59:07.132Z","event":"gap_reported","gap_id":"gap_005","task":"Sort rows by a key","missing_capability":"Sort rows by a key","decision":"build","tools_considered":[],"reason":"synthetic sample","task_id":"sample-5"}
+{"ts":"2026-11-02T10:59:43.268Z","event":"draft_created","tool":"sort_rows","version":1,"gap_id":"gap_005"}
+{"ts":"2026-11-02T11:00:29.107Z","event":"tests_added","tool":"sort_rows","version":1,"count":12,"mode":"append","total":12,"added":12,"replaced":0}
+{"ts":"2026-11-02T11:01:18.940Z","event":"reviewed","tool":"sort_rows","version":1,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-02T11:02:03.785Z","event":"published","tool":"sort_rows","version":1,"tests":12,"new_tool":true}
+{"ts":"2026-11-02T11:02:49.410Z","event":"call","tool":"sort_rows","version":1,"ok":true}
+{"ts":"2026-11-02T11:03:17.594Z","event":"call","tool":"sort_rows","version":1,"ok":true}
+{"ts":"2026-11-02T11:24:08.784Z","event":"gap_reported","gap_id":"gap_006","task":"Fetch today's exchange rates (needs network)","missing_capability":"Fetch today's exchange rates (needs network)","decision":"skip","tools_considered":[],"reason":"synthetic sample","task_id":"sample-6"}
+{"ts":"2026-11-02T11:58:06.867Z","event":"gap_reported","gap_id":"gap_007","task":"Make URL slugs","missing_capability":"Make URL slugs","decision":"build","tools_considered":[],"reason":"synthetic sample","task_id":"sample-7"}
+{"ts":"2026-11-02T11:58:59.423Z","event":"draft_created","tool":"slugify","version":1,"gap_id":"gap_007"}
+{"ts":"2026-11-02T11:59:32.068Z","event":"tests_added","tool":"slugify","version":1,"count":12,"mode":"append","total":12,"added":12,"replaced":0}
+{"ts":"2026-11-02T12:00:11.449Z","event":"reviewed","tool":"slugify","version":1,"approved":false,"notes":"Requested changes (synthetic): edge case not handled."}
+{"ts":"2026-11-02T12:00:39.062Z","event":"draft_created","tool":"slugify","version":2,"gap_id":"gap_007"}
+{"ts":"2026-11-02T12:01:05.134Z","event":"tests_added","tool":"slugify","version":2,"count":15,"mode":"append","total":15,"added":15,"replaced":0}
+{"ts":"2026-11-02T12:01:35.271Z","event":"reviewed","tool":"slugify","version":2,"approved":false,"notes":"Requested changes (synthetic): edge case not handled."}
+{"ts":"2026-11-02T12:02:12.422Z","event":"draft_created","tool":"slugify","version":3,"gap_id":"gap_007"}
+{"ts":"2026-11-02T12:02:55.860Z","event":"tests_added","tool":"slugify","version":3,"count":18,"mode":"append","total":18,"added":18,"replaced":0}
+{"ts":"2026-11-02T12:03:54.466Z","event":"reviewed","tool":"slugify","version":3,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-02T12:04:33.907Z","event":"published","tool":"slugify","version":3,"tests":18,"new_tool":true}
+{"ts":"2026-11-02T12:05:11.033Z","event":"call","tool":"slugify","version":3,"ok":true}
+{"ts":"2026-11-02T12:05:50.199Z","event":"call","tool":"slugify","version":3,"ok":true}
+{"ts":"2026-11-02T12:06:40.837Z","event":"call","tool":"slugify","version":3,"ok":true}
+{"ts":"2026-11-02T12:07:33.913Z","event":"call","tool":"slugify","version":3,"ok":true}
+{"ts":"2026-11-02T12:26:47.158Z","event":"gap_reported","gap_id":"gap_008","task":"Turn titles into slugs","missing_capability":"Turn titles into slugs","decision":"build","tools_considered":[],"reason":"synthetic sample","task_id":"sample-8"}
+{"ts":"2026-11-02T12:27:38.026Z","event":"draft_created","tool":"make_slug","version":1,"gap_id":"gap_008"}
+{"ts":"2026-11-02T12:28:24.350Z","event":"tests_added","tool":"make_slug","version":1,"count":18,"mode":"append","total":18,"added":18,"replaced":0}
+{"ts":"2026-11-02T12:29:05.889Z","event":"reviewed","tool":"make_slug","version":1,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-02T12:29:45.118Z","event":"published","tool":"make_slug","version":1,"tests":18,"new_tool":true}
+{"ts":"2026-11-02T12:30:10.698Z","event":"call","tool":"make_slug","version":1,"ok":true}
+{"ts":"2026-11-02T12:39:32.114Z","event":"similarity_checked","scope":"all","pairs":3,"compositions":1}
+{"ts":"2026-11-02T12:40:07.035Z","event":"gap_reported","gap_id":"gap_009","task":"Slugs with a max length","missing_capability":"Slugs with a max length","decision":"extend","tools_considered":["make_slug"],"reason":"synthetic sample","task_id":"sample-9"}
+{"ts":"2026-11-02T12:41:05.431Z","event":"draft_created","tool":"make_slug","version":2,"gap_id":"gap_009"}
+{"ts":"2026-11-02T12:41:58.315Z","event":"rejected","tool":"make_slug","version":2,"reason":"tool deprecated"}
+{"ts":"2026-11-02T12:42:43.533Z","event":"deprecated","tool":"make_slug","version":1,"by":"tool-librarian","reason":"Duplicate of slugify (synthetic).","replaced_by":["slugify"]}
+{"ts":"2026-11-02T12:43:12.043Z","event":"call","tool":"make_slug","version":1,"ok":true,"deprecated":true}
+{"ts":"2026-11-03T02:44:09.276Z","event":"gap_reported","gap_id":"gap_010","task":"Revenue per region","missing_capability":"Revenue per region","decision":"compose","tools_considered":["parse_csv","group_aggregate","sort_rows"],"reason":"synthetic sample","task_id":"sample-10"}
+{"ts":"2026-11-03T02:44:54.480Z","event":"call","tool":"parse_csv","version":1,"ok":true}
+{"ts":"2026-11-03T02:45:22.905Z","event":"call","tool":"parse_csv","version":1,"ok":true}
+{"ts":"2026-11-03T02:46:10.601Z","event":"call","tool":"group_aggregate","version":1,"ok":true}
+{"ts":"2026-11-03T02:47:02.021Z","event":"call","tool":"group_aggregate","version":1,"ok":true}
+{"ts":"2026-11-03T02:47:56.351Z","event":"call","tool":"sort_rows","version":1,"ok":true}
+{"ts":"2026-11-03T02:48:25.854Z","event":"call","tool":"sort_rows","version":1,"ok":true}
+{"ts":"2026-11-03T03:13:01.851Z","event":"gap_reported","gap_id":"gap_011","task":"Top N rows","missing_capability":"Top N rows","decision":"extend","tools_considered":["sort_rows"],"reason":"synthetic sample","task_id":"sample-11"}
+{"ts":"2026-11-03T03:13:38.562Z","event":"draft_created","tool":"sort_rows","version":2,"gap_id":"gap_011"}
+{"ts":"2026-11-03T03:14:27.553Z","event":"tests_added","tool":"sort_rows","version":2,"count":26,"mode":"append","total":26,"added":26,"replaced":0}
+{"ts":"2026-11-03T03:15:09.822Z","event":"reviewed","tool":"sort_rows","version":2,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-03T03:15:37.299Z","event":"published","tool":"sort_rows","version":2,"tests":26,"new_tool":false}
+{"ts":"2026-11-03T03:16:20.591Z","event":"call","tool":"sort_rows","version":2,"ok":true}
+{"ts":"2026-11-03T03:17:17.730Z","event":"call","tool":"sort_rows","version":2,"ok":true}
+{"ts":"2026-11-03T03:18:14.805Z","event":"call","tool":"sort_rows","version":2,"ok":true}
+{"ts":"2026-11-03T03:52:43.141Z","event":"gap_reported","gap_id":"gap_012","task":"Parse dates in many formats","missing_capability":"Parse dates in many formats","decision":"build","tools_considered":[],"reason":"synthetic sample","task_id":"sample-12"}
+{"ts":"2026-11-03T03:53:25.935Z","event":"draft_created","tool":"parse_dates","version":1,"gap_id":"gap_012"}
+{"ts":"2026-11-03T03:54:06.613Z","event":"tests_added","tool":"parse_dates","version":1,"count":20,"mode":"append","total":20,"added":20,"replaced":0}
+{"ts":"2026-11-03T03:54:49.156Z","event":"reviewed","tool":"parse_dates","version":1,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-03T03:55:22.143Z","event":"publish_failed","tool":"parse_dates","version":1,"passed":19,"total":20,"error":"1 test failed (synthetic)"}
+{"ts":"2026-11-03T03:55:54.716Z","event":"draft_created","tool":"parse_dates","version":2,"gap_id":"gap_012"}
+{"ts":"2026-11-03T03:56:23.056Z","event":"tests_added","tool":"parse_dates","version":2,"count":22,"mode":"append","total":22,"added":22,"replaced":0}
+{"ts":"2026-11-03T03:56:59.402Z","event":"reviewed","tool":"parse_dates","version":2,"approved":true,"notes":"Approved fix (synthetic)."}
+{"ts":"2026-11-03T03:57:57.891Z","event":"publish_failed","tool":"parse_dates","version":2,"passed":20,"total":22,"error":"1 test failed (synthetic)"}
+{"ts":"2026-11-03T03:58:44.407Z","event":"draft_created","tool":"parse_dates","version":3,"gap_id":"gap_012"}
+{"ts":"2026-11-03T03:59:17.375Z","event":"tests_added","tool":"parse_dates","version":3,"count":24,"mode":"append","total":24,"added":24,"replaced":0}
+{"ts":"2026-11-03T04:00:06.163Z","event":"reviewed","tool":"parse_dates","version":3,"approved":true,"notes":"Approved fix (synthetic)."}
+{"ts":"2026-11-03T04:00:41.048Z","event":"published","tool":"parse_dates","version":3,"tests":24,"new_tool":true}
+{"ts":"2026-11-03T04:01:35.988Z","event":"call","tool":"parse_dates","version":3,"ok":true}
+{"ts":"2026-11-03T04:02:03.343Z","event":"call","tool":"parse_dates","version":3,"ok":false,"error":"Invalid input (synthetic)"}
+{"ts":"2026-11-03T04:02:54.331Z","event":"call","tool":"parse_dates","version":3,"ok":true}
+{"ts":"2026-11-03T04:03:27.642Z","event":"call","tool":"parse_dates","version":3,"ok":true}
+{"ts":"2026-11-03T04:04:24.404Z","event":"call","tool":"parse_dates","version":3,"ok":true}
+{"ts":"2026-11-03T04:23:14.784Z","event":"gap_reported","gap_id":"gap_013","task":"Convert times between zones","missing_capability":"Convert times between zones","decision":"build","tools_considered":[],"reason":"synthetic sample","task_id":"sample-13"}
+{"ts":"2026-11-03T04:23:46.049Z","event":"draft_created","tool":"timezone_convert","version":1,"gap_id":"gap_013"}
+{"ts":"2026-11-03T04:24:26.414Z","event":"tests_added","tool":"timezone_convert","version":1,"count":12,"mode":"append","total":12,"added":12,"replaced":0}
+{"ts":"2026-11-03T04:24:59.720Z","event":"reviewed","tool":"timezone_convert","version":1,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-03T04:25:50.778Z","event":"publish_failed","tool":"timezone_convert","version":1,"passed":11,"total":12,"error":"1 test failed (synthetic)"}
+{"ts":"2026-11-03T04:26:24.777Z","event":"draft_created","tool":"timezone_convert","version":2,"gap_id":"gap_013"}
+{"ts":"2026-11-03T04:26:51.866Z","event":"tests_added","tool":"timezone_convert","version":2,"count":14,"mode":"append","total":14,"added":14,"replaced":0}
+{"ts":"2026-11-03T04:27:23.783Z","event":"reviewed","tool":"timezone_convert","version":2,"approved":true,"notes":"Approved fix (synthetic)."}
+{"ts":"2026-11-03T04:28:00.478Z","event":"publish_failed","tool":"timezone_convert","version":2,"passed":12,"total":14,"error":"1 test failed (synthetic)"}
+{"ts":"2026-11-03T04:44:46.379Z","event":"gap_reported","gap_id":"gap_014","task":"Send the report by email (side effect)","missing_capability":"Send the report by email (side effect)","decision":"skip","tools_considered":[],"reason":"synthetic sample","task_id":"sample-14"}
+{"ts":"2026-11-03T05:00:52.112Z","event":"gap_reported","gap_id":"gap_015","task":"Count words in text","missing_capability":"Count words in text","decision":"build","tools_considered":[],"reason":"synthetic sample","task_id":"sample-15"}
+{"ts":"2026-11-03T05:01:40.899Z","event":"draft_created","tool":"word_count","version":1,"gap_id":"gap_015"}
+{"ts":"2026-11-03T05:02:12.604Z","event":"tests_added","tool":"word_count","version":1,"count":9,"mode":"append","total":9,"added":9,"replaced":0}
+{"ts":"2026-11-03T05:03:03.971Z","event":"reviewed","tool":"word_count","version":1,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-03T05:03:39.861Z","event":"published","tool":"word_count","version":1,"tests":9,"new_tool":true}
+{"ts":"2026-11-03T05:04:23.531Z","event":"call","tool":"word_count","version":1,"ok":true}
+{"ts":"2026-11-03T05:05:12.005Z","event":"call","tool":"word_count","version":1,"ok":true}
+{"ts":"2026-11-03T05:05:59.752Z","event":"call","tool":"word_count","version":1,"ok":true}
+{"ts":"2026-11-03T05:29:47.997Z","event":"gap_reported","gap_id":"gap_016","task":"Slug every title in a CSV","missing_capability":"Slug every title in a CSV","decision":"compose","tools_considered":["parse_csv","slugify"],"reason":"synthetic sample","task_id":"sample-16"}
+{"ts":"2026-11-03T05:30:39.799Z","event":"call","tool":"parse_csv","version":1,"ok":true}
+{"ts":"2026-11-03T05:31:18.180Z","event":"call","tool":"slugify","version":3,"ok":true}
+{"ts":"2026-11-03T05:31:45.829Z","event":"call","tool":"slugify","version":3,"ok":true}
+{"ts":"2026-11-03T05:32:29.747Z","event":"call","tool":"slugify","version":3,"ok":true}
+{"ts":"2026-11-03T05:33:25.092Z","event":"call","tool":"slugify","version":3,"ok":true}
+{"ts":"2026-11-03T05:34:18.334Z","event":"call","tool":"slugify","version":3,"ok":true}
+{"ts":"2026-11-03T05:34:45.211Z","event":"call","tool":"slugify","version":3,"ok":true}
+{"ts":"2026-11-03T05:58:16.846Z","event":"gap_reported","gap_id":"gap_017","task":"CSV with a semicolon delimiter","missing_capability":"CSV with a semicolon delimiter","decision":"extend","tools_considered":["parse_csv"],"reason":"synthetic sample","task_id":"sample-17"}
+{"ts":"2026-11-03T05:58:57.937Z","event":"draft_created","tool":"parse_csv","version":2,"gap_id":"gap_017"}
+{"ts":"2026-11-03T05:59:45.926Z","event":"tests_added","tool":"parse_csv","version":2,"count":8,"mode":"append","total":8,"added":8,"replaced":0}
+{"ts":"2026-11-03T06:00:31.751Z","event":"reviewed","tool":"parse_csv","version":2,"approved":false,"notes":"Requested changes (synthetic): edge case not handled."}
+{"ts":"2026-11-03T06:01:25.280Z","event":"draft_created","tool":"parse_csv","version":3,"gap_id":"gap_017"}
+{"ts":"2026-11-03T06:02:13.151Z","event":"tests_added","tool":"parse_csv","version":3,"count":11,"mode":"append","total":11,"added":11,"replaced":0}
+{"ts":"2026-11-03T06:03:00.675Z","event":"reviewed","tool":"parse_csv","version":3,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-03T06:03:26.681Z","event":"published","tool":"parse_csv","version":3,"tests":11,"new_tool":false}
+{"ts":"2026-11-03T06:04:10.870Z","event":"call","tool":"parse_csv","version":3,"ok":true}
+{"ts":"2026-11-03T06:04:41.539Z","event":"call","tool":"parse_csv","version":3,"ok":true}
+{"ts":"2026-11-03T06:05:07.354Z","event":"call","tool":"parse_csv","version":3,"ok":true}
+{"ts":"2026-11-03T06:24:39.134Z","event":"gap_reported","gap_id":"gap_018","task":"Add a computed column","missing_capability":"Add a computed column","decision":"build","tools_considered":[],"reason":"synthetic sample","task_id":"sample-18"}
+{"ts":"2026-11-03T06:25:09.820Z","event":"draft_created","tool":"add_computed_field","version":1,"gap_id":"gap_018"}
+{"ts":"2026-11-03T06:25:58.094Z","event":"tests_added","tool":"add_computed_field","version":1,"count":9,"mode":"append","total":9,"added":9,"replaced":0}
+{"ts":"2026-11-03T06:26:27.669Z","event":"reviewed","tool":"add_computed_field","version":1,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-03T06:26:58.732Z","event":"published","tool":"add_computed_field","version":1,"tests":9,"new_tool":true}
+{"ts":"2026-11-03T06:27:28.828Z","event":"call","tool":"add_computed_field","version":1,"ok":false,"error":"Invalid input (synthetic)"}
+{"ts":"2026-11-03T06:28:19.140Z","event":"call","tool":"add_computed_field","version":1,"ok":true}
+{"ts":"2026-11-03T06:28:57.124Z","event":"call","tool":"add_computed_field","version":1,"ok":true}
+{"ts":"2026-11-03T21:58:19.653Z","event":"gap_reported","gap_id":"gap_019","task":"Average price per category","missing_capability":"Average price per category","decision":"compose","tools_considered":["parse_csv","add_computed_field","group_aggregate"],"reason":"synthetic sample","task_id":"sample-19"}
+{"ts":"2026-11-03T21:59:12.578Z","event":"call","tool":"parse_csv","version":3,"ok":true}
+{"ts":"2026-11-03T21:59:51.528Z","event":"call","tool":"parse_csv","version":3,"ok":true}
+{"ts":"2026-11-03T22:00:18.240Z","event":"call","tool":"add_computed_field","version":1,"ok":true}
+{"ts":"2026-11-03T22:00:55.327Z","event":"call","tool":"add_computed_field","version":1,"ok":true}
+{"ts":"2026-11-03T22:01:26.523Z","event":"call","tool":"group_aggregate","version":1,"ok":true}
+{"ts":"2026-11-03T22:02:14.862Z","event":"call","tool":"group_aggregate","version":1,"ok":true}
+{"ts":"2026-11-03T22:02:43.214Z","event":"call","tool":"group_aggregate","version":1,"ok":true}
+{"ts":"2026-11-03T22:23:56.476Z","event":"gap_reported","gap_id":"gap_020","task":"Monthly totals","missing_capability":"Monthly totals","decision":"compose","tools_considered":["parse_csv","parse_dates","group_aggregate"],"reason":"synthetic sample","task_id":"sample-20"}
+{"ts":"2026-11-03T22:24:27.156Z","event":"call","tool":"parse_dates","version":3,"ok":true}
+{"ts":"2026-11-03T22:25:20.997Z","event":"call","tool":"parse_dates","version":3,"ok":true}
+{"ts":"2026-11-03T22:26:15.734Z","event":"call","tool":"parse_dates","version":3,"ok":true}
+{"ts":"2026-11-03T22:27:04.421Z","event":"call","tool":"parse_dates","version":3,"ok":false,"error":"Invalid input (synthetic)"}
+{"ts":"2026-11-03T22:28:02.303Z","event":"call","tool":"group_aggregate","version":1,"ok":true}
+{"ts":"2026-11-03T22:28:52.451Z","event":"call","tool":"group_aggregate","version":1,"ok":true}
+{"ts":"2026-11-03T22:50:42.545Z","event":"gap_reported","gap_id":"gap_021","task":"Right-align numeric columns","missing_capability":"Right-align numeric columns","decision":"extend","tools_considered":["rows_to_markdown_table"],"reason":"synthetic sample","task_id":"sample-21"}
+{"ts":"2026-11-03T22:51:39.993Z","event":"draft_created","tool":"rows_to_markdown_table","version":4,"gap_id":"gap_021"}
+{"ts":"2026-11-03T22:52:07.456Z","event":"tests_added","tool":"rows_to_markdown_table","version":4,"count":22,"mode":"append","total":22,"added":22,"replaced":0}
+{"ts":"2026-11-03T22:52:34.879Z","event":"reviewed","tool":"rows_to_markdown_table","version":4,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-03T22:53:17.964Z","event":"published","tool":"rows_to_markdown_table","version":4,"tests":22,"new_tool":false}
+{"ts":"2026-11-03T22:53:54.832Z","event":"call","tool":"rows_to_markdown_table","version":4,"ok":true}
+{"ts":"2026-11-03T22:54:40.932Z","event":"call","tool":"rows_to_markdown_table","version":4,"ok":true}
+{"ts":"2026-11-03T22:55:14.948Z","event":"call","tool":"rows_to_markdown_table","version":4,"ok":true}
+{"ts":"2026-11-03T23:22:24.483Z","event":"gap_reported","gap_id":"gap_022","task":"Summarize a PDF (out of scope for pure functions)","missing_capability":"Summarize a PDF (out of scope for pure functions)","decision":"skip","tools_considered":[],"reason":"synthetic sample","task_id":"sample-22"}
+{"ts":"2026-11-03T23:42:51.650Z","event":"gap_reported","gap_id":"gap_023","task":"Word counts per row","missing_capability":"Word counts per row","decision":"compose","tools_considered":["parse_csv","word_count"],"reason":"synthetic sample","task_id":"sample-23"}
+{"ts":"2026-11-03T23:43:20.429Z","event":"call","tool":"parse_csv","version":3,"ok":true}
+{"ts":"2026-11-03T23:44:10.224Z","event":"call","tool":"word_count","version":1,"ok":true}
+{"ts":"2026-11-03T23:44:37.111Z","event":"call","tool":"word_count","version":1,"ok":true}
+{"ts":"2026-11-03T23:45:31.387Z","event":"call","tool":"word_count","version":1,"ok":true}
+{"ts":"2026-11-03T23:46:18.741Z","event":"call","tool":"word_count","version":1,"ok":true}
+{"ts":"2026-11-03T23:46:47.267Z","event":"call","tool":"word_count","version":1,"ok":true}
+{"ts":"2026-11-04T00:20:39.277Z","event":"similarity_checked","scope":"all","pairs":2,"compositions":2}
+{"ts":"2026-11-04T00:21:37.225Z","event":"gap_reported","gap_id":"gap_024","task":"Compare two tables","missing_capability":"Compare two tables","decision":"build","tools_considered":[],"reason":"synthetic sample","task_id":"sample-24"}
+{"ts":"2026-11-04T00:22:24.640Z","event":"draft_created","tool":"diff_rows","version":1,"gap_id":"gap_024"}
+{"ts":"2026-11-04T00:23:04.348Z","event":"tests_added","tool":"diff_rows","version":1,"count":13,"mode":"append","total":13,"added":13,"replaced":0}
+{"ts":"2026-11-04T00:24:01.284Z","event":"reviewed","tool":"diff_rows","version":1,"approved":true,"notes":"Approved (synthetic)."}
+{"ts":"2026-11-04T00:24:54.169Z","event":"publish_failed","tool":"diff_rows","version":1,"passed":12,"total":13,"error":"1 test failed (synthetic)"}
+{"ts":"2026-11-04T00:25:40.109Z","event":"draft_created","tool":"diff_rows","version":2,"gap_id":"gap_024"}
+{"ts":"2026-11-04T00:26:07.352Z","event":"tests_added","tool":"diff_rows","version":2,"count":15,"mode":"append","total":15,"added":15,"replaced":0}
+{"ts":"2026-11-04T00:26:54.048Z","event":"reviewed","tool":"diff_rows","version":2,"approved":true,"notes":"Approved fix (synthetic)."}
+{"ts":"2026-11-04T00:27:51.793Z","event":"published","tool":"diff_rows","version":2,"tests":15,"new_tool":true}
+{"ts":"2026-11-04T00:28:22.190Z","event":"call","tool":"diff_rows","version":2,"ok":false,"error":"Invalid input (synthetic)"}
+{"ts":"2026-11-04T00:28:50.469Z","event":"call","tool":"diff_rows","version":2,"ok":true}
+{"ts":"2026-11-04T01:02:57.876Z","event":"gap_reported","gap_id":"gap_025","task":"Top 5 regions as Markdown","missing_capability":"Top 5 regions as Markdown","decision":"compose","tools_considered":["parse_csv","group_aggregate","sort_rows","rows_to_markdown_table"],"reason":"synthetic sample","task_id":"sample-25"}
+{"ts":"2026-11-04T01:03:40.970Z","event":"call","tool":"parse_csv","version":3,"ok":true}
+{"ts":"2026-11-04T01:04:25.035Z","event":"call","tool":"group_aggregate","version":1,"ok":true}
+{"ts":"2026-11-04T01:04:56.601Z","event":"call","tool":"sort_rows","version":2,"ok":true}
+{"ts":"2026-11-04T01:05:41.453Z","event":"call","tool":"rows_to_markdown_table","version":4,"ok":true}

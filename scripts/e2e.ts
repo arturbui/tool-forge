@@ -8,6 +8,9 @@ import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { request } from "node:http";
+import { computeMetrics, parseLog } from "../src/metrics.js";
+import { createDashboardServer, displayPath, type MetricsResponse } from "../dashboard/server.js";
 
 const registry = mkdtempSync(path.join(tmpdir(), "forge-e2e-"));
 const env = Object.fromEntries(Object.entries({ ...process.env, FORGE_REGISTRY: registry })
@@ -227,6 +230,95 @@ try {
   const stats = execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", "scripts/stats.ts"], { env, encoding: "utf8" });
   check("stats shows the gap decision breakdown", /Gaps reported:\s+11 \(build 6, extend 3, compose 1, skip 1\)/.test(stats)
     && /Gaps without a new tool: 7\/11 \(64%\)/.test(stats), stats);
+
+  // ---------- metrics module (src/metrics.ts): pure, so fed synthetic logs directly ----------
+  const ev = (event: string, extra: Record<string, unknown> = {}, ts = "2026-01-01T00:00:00.000Z") => ({ ts, event, ...extra });
+  const zero = computeMetrics([]);
+  check("metrics: empty log gives zeros and no rates", zero.events === 0 && zero.tools.active === 0 && zero.publish.rate === null
+    && zero.calls.rate === null && zero.gaps.withoutNewToolRate === null && zero.firstTs === null && zero.toolCount.length === 0);
+  const parsed = parseLog('{"ts":"t","event":"call","tool":"a","ok":true}\r\n\nnot json\n{"event":"no ts"}\n[1]\n{"ts":"t2","event":"x"}');
+  check("metrics: parseLog skips bad lines, ignores blank ones", parsed.events.length === 2 && parsed.skipped === 3 && parseLog("").events.length === 0);
+  // Old log: no new_tool, no gap_id. First publish of a tool is its birth; a later one is a new version.
+  const oldLog = computeMetrics([
+    ev("draft_created", { tool: "a", version: 1 }), ev("reviewed", { tool: "a", version: 1, approved: false }),
+    ev("draft_created", { tool: "a", version: 2 }), ev("publish_failed", { tool: "a", version: 2, passed: 2, total: 3 }),
+    ev("draft_created", { tool: "a", version: 3 }), ev("published", { tool: "a", version: 3 }),
+    ev("published", { tool: "b", version: 1 }), ev("published", { tool: "a", version: 4 }),
+    ev("deprecated", { tool: "b", version: 1 }), ev("call", { tool: "b", ok: true, deprecated: true }), ev("call", { tool: "a", ok: false }),
+    ev("some_future_event", { tool: "a" }),
+  ]);
+  check("metrics: births and versions inferred without new_tool",
+    oldLog.timeline.filter((e) => e.kind === "born").map((e) => e.tool).join() === "a,b" && oldLog.timeline.filter((e) => e.kind === "version").length === 1);
+  check("metrics: deprecation takes one away from the tool count",
+    oldLog.tools.active === 1 && oldLog.tools.published === 2 && oldLog.tools.deprecated === 1 && oldLog.toolCount.map((p) => p.active).join() === "1,2,1");
+  check("metrics: publish success counts publish events, not unique tools",
+    oldLog.publish.attempts === 4 && oldLog.publish.published === 3 && oldLog.publish.rate === 0.75 && oldLog.publish.series.at(-1)?.rate === 0.75);
+  check("metrics: fix rounds are failures plus rejections before each publish",
+    oldLog.fixRounds.map((f) => `${f.tool}${f.version}:${f.rejectedReviews}+${f.failedPublishes}`).join() === "a3:1+1,b1:0+0,a4:0+0");
+  check("metrics: usage per tool with success rate and deprecated flag",
+    oldLog.usage.length === 2 && oldLog.usage.some((u) => u.tool === "b" && u.deprecated && u.rate === 1) && oldLog.usage.some((u) => u.tool === "a" && u.failed === 1 && u.rate === 0));
+  check("metrics: logs without gap events report no gap share", oldLog.gaps.total === 0 && oldLog.gaps.withoutNewToolRate === null);
+  const partial = computeMetrics([ev("published", { tool: "c", version: 2, new_tool: false }), ev("publish_failed", { tool: "d", version: 1 })]);
+  check("metrics: a log starting mid-run still counts tools it only sees as v2",
+    partial.tools.active === 1 && partial.timeline[0].kind === "version" && partial.fixRounds.some((f) => f.tool === "d" && !f.published && f.rounds === 1));
+  const real = computeMetrics(readEvents());
+  check("metrics: this run's log", real.gaps.total === 11 && real.gaps.withoutNewTool === 7 && real.gaps.byDecision.compose === 1
+    && real.tools.deprecated === 1 && real.usage.some((u) => u.tool === "make_slug" && u.deprecated)
+    && real.publish.failed === readEvents().filter((e) => e.event === "publish_failed").length
+    && real.fixRounds.some((f) => f.tool === "slugify" && f.rejectedReviews === 1 && f.failedPublishes === 1), JSON.stringify(real.gaps));
+  const sample = computeMetrics(parseLog(readFileSync(path.join("dashboard", "sample-log.jsonl"), "utf8")).events);
+  check("sample log exercises every panel", (["build", "extend", "compose", "skip"] as const).every((d) => sample.gaps.byDecision[d] > 0)
+    && sample.publish.failed > 0 && sample.reviews.rejected > 0 && sample.draftsRejected > 0 && sample.tools.deprecated > 0
+    && sample.fixRounds.some((f) => !f.published) && sample.usage.some((u) => u.failed > 0));
+
+  // ---------- dashboard server: fixed routes only ----------
+  const serve = async (logFile: string, isSample: boolean) => {
+    const srv = createDashboardServer({ logFile, sample: isSample });
+    await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", resolve));
+    return { srv, base: `http://127.0.0.1:${(srv.address() as { port: number }).port}` };
+  };
+  // fetch() normalizes "..", so send raw paths over http.request to test what the server really does with them.
+  const rawGet = (base: string, p: string, method = "GET") => new Promise<number>((resolve, reject) => {
+    const u = new URL(base);
+    const r = request({ host: u.hostname, port: u.port, path: p, method }, (res) => { res.resume(); resolve(res.statusCode ?? 0); });
+    r.on("error", reject);
+    r.end();
+  });
+  const dash = await serve(path.join(registry, "log.jsonl"), false);
+  try {
+    const page = await fetch(dash.base + "/");
+    check("dashboard serves the page", page.status === 200 && (page.headers.get("content-type") ?? "").startsWith("text/html")
+      && (await page.text()).includes("tool-forge") && (page.headers.get("content-security-policy") ?? "").includes("default-src 'none'"));
+    const api = (await (await fetch(dash.base + "/api/metrics?x=1")).json()) as MetricsResponse;
+    check("dashboard /api/metrics reads FORGE_REGISTRY's log", !api.source.sample && api.source.exists && api.metrics.gaps.total === 11
+      && api.metrics.events === readEvents().length);
+    const raw = JSON.stringify(api);
+    check("dashboard shows no absolute local paths", api.source.logFile === `…/${path.basename(registry)}/log.jsonl`
+      && !raw.includes(tmpdir().replace(/\\/g, "\\\\")) && !raw.includes(tmpdir()) && !raw.includes(process.cwd().replace(/\\/g, "\\\\"))
+      && displayPath(path.resolve("registry", "log.jsonl")) === "registry/log.jsonl", api.source.logFile);
+    const statuses = await Promise.all(["/index.html", "/server.ts", "/../package.json", "/..%2f..%2fpackage.json", "/api/metrics/x", "/sample-log.jsonl", "//etc/passwd"]
+      .map((p) => rawGet(dash.base, p)));
+    check("dashboard 404s every other path", statuses.every((st) => st === 404), statuses.join());
+    check("dashboard 404s other methods", (await rawGet(dash.base, "/api/metrics", "POST")) === 404);
+  } finally {
+    dash.srv.close();
+  }
+  const missing = await serve(path.join(registry, "no-such-dir", "log.jsonl"), false);
+  try {
+    const api = (await (await fetch(missing.base + "/api/metrics")).json()) as MetricsResponse;
+    check("dashboard copes with a missing log", !api.source.exists && api.metrics.events === 0);
+  } finally {
+    missing.srv.close();
+  }
+  const demo = await serve(path.resolve("dashboard", "sample-log.jsonl"), true);
+  try {
+    const api = (await (await fetch(demo.base + "/api/metrics")).json()) as MetricsResponse;
+    const html = await (await fetch(demo.base + "/")).text();
+    check("sample mode is flagged for the banner", api.source.sample && api.metrics.gaps.total > 0 && html.includes("SAMPLE DATA")
+      && api.source.logFile === "dashboard/sample-log.jsonl", api.source.logFile);
+  } finally {
+    demo.srv.close();
+  }
   console.log(`\nAll ${step} checks passed.`);
 } finally {
   await client.close();

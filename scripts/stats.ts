@@ -1,6 +1,8 @@
-// Summarizes registry/log.jsonl: the numbers for your portfolio chart.
+// Summarizes registry/log.jsonl: the numbers for your portfolio chart. The logic lives in src/metrics.ts,
+// shared with the dashboard; this file only reads the log and prints.
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
+import { computeMetrics, parseLog, DECISIONS } from "../src/metrics.js";
 
 const file = path.resolve(process.env.FORGE_REGISTRY ?? "registry", "log.jsonl");
 if (!existsSync(file)) {
@@ -8,41 +10,22 @@ if (!existsSync(file)) {
   process.exit(0);
 }
 
-type Ev = {
-  ts: string; event: string; tool?: string; ok?: boolean; approved?: boolean;
-  version?: number; gap_id?: string; decision?: string; new_tool?: boolean;
-};
-const events: Ev[] = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l));
-const count = (e: string) => events.filter((x) => x.event === e).length;
+const { events, skipped } = parseLog(readFileSync(file, "utf8"));
+const m = computeMetrics(events);
+const pct = (x: number | null) => `${x === null ? 0 : Math.round(100 * x)}%`;
 
-const published = new Set(events.filter((e) => e.event === "published").map((e) => e.tool));
-const calls = events.filter((e) => e.event === "call");
-const okCalls = calls.filter((c) => c.ok).length;
-
-const byTool = new Map<string, number>();
-for (const c of calls) byTool.set(c.tool!, (byTool.get(c.tool!) ?? 0) + 1);
-
-const deprecated = new Set(events.filter((e) => e.event === "deprecated").map((e) => e.tool));
-const active = [...published].filter((t) => !deprecated.has(t)).length;
-
-console.log(`Tools published:        ${published.size} (${active} active, ${deprecated.size} deprecated)`);
-console.log(`Drafts created:         ${count("draft_created")}`);
-console.log(`Failed publish attempts: ${count("publish_failed")}`);
-const reviews = events.filter((e) => e.event === "reviewed");
-console.log(`Reviews:                ${reviews.length} (${reviews.filter((r) => !r.approved).length} requested changes)`);
-console.log(`Rejected drafts:        ${count("rejected")}`);
-console.log(`Librarian sweeps:       ${events.filter((e) => e.event === "similarity_checked" && (e as { scope?: string }).scope === "all").length}`);
-console.log(`Tool calls:             ${calls.length} (${calls.length ? Math.round((100 * okCalls) / calls.length) : 0}% succeeded)`);
-console.log(`Publish success rate:   ${published.size ? Math.round((100 * published.size) / (published.size + count("publish_failed"))) : 0}%`);
-// Gaps: why the agent built, extended, composed or skipped. A gap "led to a new tool" if a draft it
-// justified (or a fix draft reusing it) was published as a brand-new tool.
-const gaps = events.filter((e) => e.event === "gap_reported");
-const decisions = ["build", "extend", "compose", "skip"].map((d) => `${d} ${gaps.filter((g) => g.decision === d).length}`).join(", ");
-const gapOfDraft = new Map(events.filter((e) => e.event === "draft_created" && e.gap_id).map((e) => [`${e.tool}@${e.version}`, e.gap_id!]));
-const ledToNewTool = new Set(events.filter((e) => e.event === "published" && e.new_tool === true)
-  .map((e) => gapOfDraft.get(`${e.tool}@${e.version}`)).filter((g) => g !== undefined));
-const noNewTool = gaps.filter((g) => !ledToNewTool.has(g.gap_id!)).length;
-console.log(`Gaps reported:          ${gaps.length} (${decisions})`);
-console.log(`Gaps without a new tool: ${noNewTool}/${gaps.length}` + (gaps.length ? ` (${Math.round((100 * noNewTool) / gaps.length)}%)` : ""));
+console.log(`Tools published:        ${m.tools.published} (${m.tools.active} active, ${m.tools.deprecated} deprecated)`);
+console.log(`Drafts created:         ${m.drafts}`);
+console.log(`Failed publish attempts: ${m.publish.failed}`);
+console.log(`Reviews:                ${m.reviews.total} (${m.reviews.rejected} requested changes)`);
+console.log(`Rejected drafts:        ${m.draftsRejected}`);
+console.log(`Librarian sweeps:       ${m.librarianSweeps}`);
+console.log(`Tool calls:             ${m.calls.total} (${pct(m.calls.rate)} succeeded)`);
+// Publish events (every version), not unique tools: published / (published + publish_failed).
+console.log(`Publish success rate:   ${pct(m.publish.rate)}`);
+const decisions = DECISIONS.map((d) => `${d} ${m.gaps.byDecision[d]}`).join(", ");
+console.log(`Gaps reported:          ${m.gaps.total} (${decisions})`);
+console.log(`Gaps without a new tool: ${m.gaps.withoutNewTool}/${m.gaps.total}` + (m.gaps.total ? ` (${pct(m.gaps.withoutNewToolRate)})` : ""));
+if (skipped) console.log(`Unreadable log lines:   ${skipped} (skipped)`);
 console.log("\nMost used tools:");
-for (const [tool, n] of [...byTool].sort((a, b) => b[1] - a[1]).slice(0, 10)) console.log(`  ${tool.padEnd(30)} ${n}`);
+for (const u of m.usage.slice(0, 10)) console.log(`  ${u.tool.padEnd(30)} ${u.calls}`);

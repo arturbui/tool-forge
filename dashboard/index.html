@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tool-forge dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+    --s1-wash: rgba(37,125,224,0.10);
+    --critical: #dc3c3d; --muted: #9c9c9c;
+    --banner-bg: #fff4d6; --banner-ink: #5c4300; --banner-edge: #f2a600;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+      --s1-wash: rgba(51,140,237,0.14);
+      --critical: #eb6263; --muted: #6f6f6f;
+      --banner-bg: #3a2c00; --banner-ink: #ffe3a1; --banner-edge: #d28e05;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 24px 24px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 16px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  .sub { color: var(--ink-2); font-size: 13px; }
+  .src { margin-left: auto; color: var(--ink-2); font-size: 12px; text-align: right; word-break: break-all; white-space: pre-line; }
+  .banner { display: none; margin: 0 0 16px; padding: 10px 14px; border-radius: 8px; border-left: 4px solid var(--banner-edge);
+            background: var(--banner-bg); color: var(--banner-ink); font-weight: 600; }
+  .banner.on { display: block; }
+  .banner span { font-weight: 400; }
+  .notice { display: none; margin: 0 0 16px; padding: 10px 14px; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--ring); color: var(--ink-2); }
+  .notice.on { display: block; }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .card { background: var(--surface); border-radius: 10px; box-shadow: 0 0 0 1px var(--ring); padding: 16px 18px; min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  .tile .label { color: var(--ink-2); font-size: 13px; }
+  .tile .value { font-size: 32px; font-weight: 600; line-height: 1.2; margin-top: 2px; }
+  .tile.hero .value { font-size: 48px; }
+  .tile .note { color: var(--ink-2); font-size: 12px; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  .card > .sub { margin: 2px 0 10px; }
+  .chart { position: relative; }
+  .empty { color: var(--ink-2); padding: 28px 0; text-align: center; font-size: 13px; }
+  svg { display: block; overflow: visible; }
+  svg text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  svg text.ink { fill: var(--ink); }
+  svg text.strong { fill: var(--ink); font-weight: 600; font-size: 12px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--ink-2); font-size: 12px; margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .legend svg { display: inline-block; vertical-align: -2px; margin-right: 5px; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--ink-2); font-size: 12px; }
+  table { border-collapse: collapse; margin-top: 6px; font-size: 12px; width: 100%; }
+  th, td { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+  th { color: var(--ink-2); font-weight: 500; }
+  td.n, th.n { text-align: right; }
+  .table-wrap { max-height: 260px; overflow: auto; }
+  #tip { position: fixed; pointer-events: none; z-index: 10; max-width: 340px; padding: 7px 10px; border-radius: 6px; font-size: 12px;
+         background: var(--ink); color: var(--surface); opacity: 0; transition: opacity .08s; white-space: pre-line; }
+  .headline { font-size: 13px; margin: 0 0 10px; }
+  .headline b { font-size: 22px; font-weight: 600; margin-right: 4px; }
+  .segbar { display: flex; gap: 2px; height: 28px; margin: 6px 0 4px; }
+  .segbar div { border-radius: 4px; color: #fff; font-size: 12px; font-weight: 600; line-height: 28px; padding-left: 8px; overflow: hidden; white-space: nowrap; min-width: 0; }
+  .segbar div.dark-ink { color: #0b0b0b; }
+  @media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="banner" id="banner">SAMPLE DATA: synthetic events for demoing the dashboard. <span>These are not real agent results. Run without <code>--sample</code> to see the real registry.</span></div>
+  <header>
+    <h1>tool-forge</h1>
+    <span class="sub">An agent that builds its own tools: how its toolset grew</span>
+    <span class="src" id="src"></span>
+  </header>
+  <div class="notice" id="notice"></div>
+
+  <section class="tiles">
+    <div class="card tile hero"><div class="label">Active tools</div><div class="value" id="t-active">–</div><div class="note" id="t-active-note"></div></div>
+    <div class="card tile"><div class="label">Publish success</div><div class="value" id="t-publish">–</div><div class="note" id="t-publish-note"></div></div>
+    <div class="card tile"><div class="label">Tool calls that succeeded</div><div class="value" id="t-calls">–</div><div class="note" id="t-calls-note"></div></div>
+    <div class="card tile"><div class="label">Gaps that didn't need a new tool</div><div class="value" id="t-gaps">–</div><div class="note" id="t-gaps-note"></div></div>
+  </section>
+
+  <section class="grid">
+    <div class="card wide">
+      <h2>Tool count over time</h2>
+      <div class="sub">Active tools: each first publish adds one, each deprecation takes one away. New versions don't change the count.</div>
+      <div class="chart" id="c-count"></div>
+    </div>
+    <div class="card">
+      <h2>Publish success rate</h2>
+      <div class="sub">Running share of publish attempts that passed every test, one point per attempt (every version counts).</div>
+      <div class="chart" id="c-publish"></div>
+    </div>
+    <div class="card">
+      <h2>Fix rounds per version, published or abandoned</h2>
+      <div class="sub">Rejecting reviews plus failed publishes before each publish, or before a tool was left unpublished. Only versions that needed a fix are drawn.</div>
+      <div class="chart" id="c-fix"></div>
+    </div>
+    <div class="card">
+      <h2>Most used tools</h2>
+      <div class="sub">Calls per tool, split into succeeded and failed. The number is the call count; the right column is the success rate.</div>
+      <div class="chart" id="c-usage"></div>
+    </div>
+    <div class="card">
+      <h2>Gap decisions</h2>
+      <div class="sub">What the agent decided each time it lacked a capability (forge_report_gap).</div>
+      <div class="chart" id="c-gaps"></div>
+    </div>
+    <div class="card wide">
+      <h2>Timeline</h2>
+      <div class="sub">One row per tool, in order of its first draft. The line runs from first publish to deprecation (or now).</div>
+      <div class="chart" id="c-timeline"></div>
+    </div>
+  </section>
+</main>
+<div id="tip" role="tooltip"></div>
+
+<script>
+"use strict";
+const SVGNS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+// ---------- DOM helpers: all text goes in through textContent, never innerHTML ----------
+function s(tag, attrs = {}, parent) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) n.setAttribute(k, String(v));
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function txt(parent, x, y, str, attrs = {}) { const t = s("text", { x, y, ...attrs }, parent); t.textContent = str; return t; }
+function h(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (k === "style") Object.assign(n.style, v); else if (k === "text") n.textContent = v; else n.setAttribute(k, v); }
+  for (const k of kids) if (k) n.appendChild(typeof k === "string" ? document.createTextNode(k) : k);
+  return n;
+}
+function table(headers, rows, numeric = []) {
+  const t = h("table");
+  const tr = h("tr"); headers.forEach((x, i) => tr.appendChild(h("th", { text: x, class: numeric.includes(i) ? "n" : "" }))); t.appendChild(tr);
+  for (const r of rows) { const row = h("tr"); r.forEach((x, i) => row.appendChild(h("td", { text: String(x), class: numeric.includes(i) ? "n" : "" }))); t.appendChild(row); }
+  return h("details", {}, h("summary", { text: "Show as table" }), h("div", { class: "table-wrap" }, t));
+}
+function legend(items) {
+  const l = h("div", { class: "legend" });
+  for (const it of items) {
+    const span = h("span");
+    if (it.line) { const sv = s("svg", { width: 18, height: 12 }); s("line", { x1: 1, x2: 17, y1: 6, y2: 6, stroke: css("--axis"), "stroke-width": 1.5, "stroke-dasharray": "1 3", "stroke-linecap": "round" }, sv); span.appendChild(sv); }
+    else if (it.shape) { const sv = s("svg", { width: 12, height: 12, viewBox: "-6 -6 12 12" }); marker(sv, it.shape, 0, 0); span.appendChild(sv); }
+    else span.appendChild(h("i", { style: { background: it.color } }));
+    span.appendChild(document.createTextNode(it.label));
+    l.appendChild(span);
+  }
+  return l;
+}
+function empty(msg) { return h("div", { class: "empty", text: msg }); }
+
+// ---------- tooltip ----------
+const tip = $("tip");
+function showTip(text, x, y) {
+  tip.textContent = text; tip.style.opacity = 1;
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(x + 14, innerWidth - r.width - 8) + "px";
+  tip.style.top = (y + 14 + r.height > innerHeight ? y - r.height - 10 : y + 14) + "px";
+}
+function hideTip() { tip.style.opacity = 0; }
+function tipLayer(svg) {
+  svg.addEventListener("pointermove", (e) => { const t = e.target.closest("[data-tip]"); t ? showTip(t.dataset.tip, e.clientX, e.clientY) : hideTip(); });
+  svg.addEventListener("pointerleave", hideTip);
+}
+
+// ---------- formatting ----------
+const pct = (x) => (x === null || x === undefined ? "–" : Math.round(x * 100) + "%");
+const fmtTime = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+const fmtDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const fmtFull = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const when = (ts) => fmtFull.format(new Date(ts));
+const v = (n) => (n === null || n === undefined ? "" : " v" + n);
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+
+// ---------- scales and axes ----------
+function linear(d0, d1, r0, r1) { const k = d1 === d0 ? 0 : (r1 - r0) / (d1 - d0); return (x) => r0 + (x - d0) * k; }
+// Integer axes: a step of 1, 2 or 5 x 10^k giving about four intervals, and a max one step above the data when it's close.
+function niceStep(x) { const p = 10 ** Math.floor(Math.log10(Math.max(1, x))); for (const m of [1, 2, 5, 10]) if (m * p >= x) return m * p; return 10 * p; }
+function niceMax(x) { const st = niceStep(Math.max(1, x) / 4); return Math.ceil((Math.max(1, x) * 1.08) / st) * st; }
+function intTicks(max) { const st = niceStep(max / 4); const out = []; for (let i = 0; i <= max; i += st) out.push(i); return out; }
+// Text width for laying out label columns (the SVG text style: 11px system sans).
+const measureCtx = document.createElement("canvas").getContext("2d");
+function textW(str) { measureCtx.font = '11px system-ui, -apple-system, "Segoe UI", sans-serif'; return measureCtx.measureText(str).width; }
+function fit(str, w) { if (textW(str) <= w) return str; let t = str; while (t.length > 1 && textW(t + "…") > w) t = t.slice(0, -1); return t + "…"; }
+function timeDomain(m) {
+  let a = Date.parse(m.firstTs), b = Date.parse(m.lastTs);
+  if (!(b > a)) { a -= 60_000; b += 60_000; }
+  const pad = (b - a) * 0.02; return [a - pad, b + pad];
+}
+function timeTicks(a, b, maxTicks) {
+  const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+  const steps = [MIN, 5 * MIN, 10 * MIN, 15 * MIN, 30 * MIN, HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY, 14 * DAY, 30 * DAY];
+  const step = steps.find((st) => (b - a) / st <= maxTicks) ?? 30 * DAY;
+  const offset = new Date().getTimezoneOffset() * MIN; // align day-sized steps to local midnight
+  const first = Math.ceil((a - (step >= DAY ? -offset : 0)) / step) * step + (step >= DAY ? -offset : 0);
+  const ticks = []; for (let t = first; t <= b; t += step) ticks.push(t);
+  let lastDay = "";
+  return ticks.map((t) => {
+    const d = new Date(t), day = fmtDate.format(d);
+    const label = step >= DAY ? day : day !== lastDay && (b - a) > DAY * 0.8 ? `${day} ${fmtTime.format(d)}` : fmtTime.format(d);
+    lastDay = day; return { t, label };
+  });
+}
+function xAxis(g, ticks, x, y0, y1) {
+  for (const { t, label } of ticks) { const px = x(t); s("line", { x1: px, x2: px, y1: y0, y2: y1, stroke: css("--grid") }, g); txt(g, px, y1 + 15, label, { "text-anchor": "middle" }); }
+}
+function yGrid(g, ticks, y, x0, x1, fmt = String) {
+  for (const t of ticks) { const py = y(t); s("line", { x1: x0, x2: x1, y1: py, y2: py, stroke: css("--grid") }, g); txt(g, x0 - 6, py + 4, fmt(t), { "text-anchor": "end" }); }
+}
+function crosshair(svg, g, pts, top, bottom, fmt) {
+  const line = s("line", { y1: top, y2: bottom, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden" }, g);
+  const dot = s("circle", { r: 5, fill: css("--s1"), stroke: css("--surface"), "stroke-width": 2, visibility: "hidden" }, g);
+  svg.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect(), mx = e.clientX - r.left;
+    let best = null; for (const p of pts) if (!best || Math.abs(p.x - mx) < Math.abs(best.x - mx)) best = p;
+    if (!best) return;
+    line.setAttribute("x1", best.x); line.setAttribute("x2", best.x); dot.setAttribute("cx", best.x); dot.setAttribute("cy", best.y);
+    line.setAttribute("visibility", "visible"); dot.setAttribute("visibility", "visible");
+    showTip(fmt(best.d), e.clientX, e.clientY);
+  });
+  svg.addEventListener("pointerleave", () => { line.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); hideTip(); });
+}
+
+// ---------- timeline marker shapes (shape + color, so identity never rests on color alone) ----------
+const KINDS = {
+  born:            { label: "First publish (tool born)", shape: "dot" },
+  version:         { label: "New version", shape: "ring" },
+  review_rejected: { label: "Review asked for changes", shape: "tri" },
+  publish_failed:  { label: "Publish failed (tests)", shape: "x" },
+  draft_rejected:  { label: "Draft closed unpublished", shape: "xmuted" },
+  deprecated:      { label: "Deprecated", shape: "square" },
+};
+function marker(g, shape, x, y, attrs = {}) {
+  const surface = css("--surface");
+  switch (shape) {
+    case "dot": return s("circle", { cx: x, cy: y, r: 5, fill: css("--s1"), stroke: surface, "stroke-width": 2, ...attrs }, g);
+    case "ring": return s("circle", { cx: x, cy: y, r: 4, fill: surface, stroke: css("--s1"), "stroke-width": 2, ...attrs }, g);
+    case "tri": return s("path", { d: `M${x},${y - 5.5} L${x + 5.5},${y + 4.5} L${x - 5.5},${y + 4.5} Z`, fill: css("--s2"), stroke: surface, "stroke-width": 1.5, ...attrs }, g);
+    case "x": case "xmuted": return s("path", { d: `M${x - 4},${y - 4} L${x + 4},${y + 4} M${x + 4},${y - 4} L${x - 4},${y + 4}`, stroke: css(shape === "x" ? "--critical" : "--muted"), "stroke-width": 2.5, "stroke-linecap": "round", ...attrs }, g);
+    case "square": return s("rect", { x: x - 4.5, y: y - 4.5, width: 9, height: 9, rx: 1.5, fill: css("--muted"), stroke: surface, "stroke-width": 1.5, ...attrs }, g);
+  }
+}
+
+// ---------- charts ----------
+function chartTimeCount(el, m) {
+  const pts = m.toolCount;
+  if (!pts.length) return el.append(empty("No tool has been published yet."));
+  const W = el.clientWidth, H = 220, L = 36, R = 36, T = 12, B = 26;
+  const [a, b] = timeDomain(m);
+  const x = linear(a, b, L, W - R);
+  const maxY = niceMax(Math.max(...pts.map((p) => p.active)));
+  const y = linear(0, maxY, H - B, T);
+  const svg = s("svg", { width: W, height: H, role: "img", "aria-label": `Active tools over time, now ${pts.at(-1).active}` });
+  const g = s("g", {}, svg);
+  yGrid(g, intTicks(maxY), y, L, W - R);
+  xAxis(g, timeTicks(a, b, Math.max(2, Math.floor(W / 110))), x, T, H - B);
+  s("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: css("--axis") }, g);
+  // Step line: the count holds until the next change, then to the end of the log.
+  let d = `M${x(a)},${y(0)}`;
+  for (const p of pts) { const px = x(Date.parse(p.ts)); d += ` H${px} V${y(p.active)}`; }
+  const endX = x(Date.parse(m.lastTs));
+  d += ` H${endX}`;
+  s("path", { d: d + ` V${y(0)} H${x(a)} Z`, fill: css("--s1-wash"), stroke: "none" }, g);
+  s("path", { d, fill: "none", stroke: css("--s1"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  for (const p of pts) if (p.change === "deprecated") marker(g, "square", x(Date.parse(p.ts)), y(p.active));
+  marker(g, "dot", endX, y(pts.at(-1).active));
+  txt(g, endX + 9, y(pts.at(-1).active) + 4, String(pts.at(-1).active), { class: "strong" });
+  const hp = pts.map((p) => ({ x: x(Date.parse(p.ts)), y: y(p.active), d: p }));
+  crosshair(svg, s("g", {}, svg), hp, T, H - B, (p) => `${when(p.ts)}\n${p.change === "born" ? "Born" : "Deprecated"}: ${p.tool}\nActive tools: ${p.active}`);
+  el.append(svg);
+  if (pts.some((p) => p.change === "deprecated")) el.append(legend([{ label: "Active tools", color: css("--s1") }, { label: "Deprecation", shape: "square" }]));
+  el.append(table(["Time", "Change", "Tool", "Active tools"], pts.map((p) => [when(p.ts), p.change, p.tool, p.active]), [3]));
+}
+
+function chartPublish(el, m) {
+  const ser = m.publish.series;
+  if (!ser.length) return el.append(empty("No publish attempts yet."));
+  const W = el.clientWidth, H = 200, L = 40, R = 40, T = 12, B = 30;
+  const x = linear(1, Math.max(2, ser.length), L, W - R);
+  const y = linear(0, 1, H - B, T);
+  const svg = s("svg", { width: W, height: H, role: "img", "aria-label": `Publish success rate, ${pct(m.publish.rate)} overall` });
+  const g = s("g", {}, svg);
+  yGrid(g, [0, 0.25, 0.5, 0.75, 1], y, L, W - R, (t) => Math.round(t * 100) + "%");
+  const step = Math.max(1, Math.ceil(ser.length / Math.max(2, Math.floor(W / 60))));
+  for (let i = 1; i <= ser.length; i += step) txt(g, x(i), H - B + 15, String(i), { "text-anchor": "middle" });
+  txt(g, (L + W - R) / 2, H - 2, "publish attempt", { "text-anchor": "middle" });
+  s("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: css("--axis") }, g);
+  const pts = ser.map((p, i) => ({ x: x(i + 1), y: y(p.rate), d: { ...p, n: i + 1 } }));
+  s("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${p.x},${p.y}`).join(" "), fill: "none", stroke: css("--s1"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  for (const p of pts) if (!p.d.ok) marker(g, "x", p.x, y(0) - 8);
+  const last = pts.at(-1);
+  marker(g, "dot", last.x, last.y);
+  txt(g, last.x + 9, last.y + 4, pct(last.d.rate), { class: "strong" });
+  crosshair(svg, s("g", {}, svg), pts, T, H - B, (p) => `Attempt ${p.n}: ${p.tool}${v(p.version)} ${p.ok ? "published" : "FAILED"}\n${when(p.ts)}\nRunning rate: ${pct(p.rate)} (${p.published} of ${p.published + p.failed})`);
+  el.append(svg);
+  if (m.publish.failed) el.append(legend([{ label: "Success rate so far", color: css("--s1") }, { label: "Failed attempt", shape: "x" }]));
+  el.append(table(["#", "Time", "Tool", "Result", "Running rate"], ser.map((p, i) => [i + 1, when(p.ts), p.tool + v(p.version), p.ok ? "published" : "failed", pct(p.rate)]), [0, 4]));
+}
+
+function hbars(el, rows, opts) {
+  // rows: [{ label, parts: [{ value, color, name }], total, right?, tip }]
+  const rowH = 26, barH = 14, W = el.clientWidth;
+  const labelW = Math.min(W * 0.45, Math.max(60, ...rows.map((r) => textW(r.label))) + 14), rightW = opts.rightW ?? 0, endW = 34;
+  const H = rows.length * rowH + 4;
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  const x = linear(0, max, 0, W - labelW - rightW - endW);
+  const svg = s("svg", { width: W, height: H, role: "img", "aria-label": opts.aria });
+  rows.forEach((r, i) => {
+    const cy = i * rowH + rowH / 2 + 2, g = s("g", { "data-tip": r.tip }, svg);
+    s("rect", { x: 0, y: cy - rowH / 2, width: W, height: rowH, fill: "transparent" }, g); // hit target
+    txt(g, labelW - 10, cy + 4, fit(r.label, labelW - 12), { "text-anchor": "end", class: r.muted ? "" : "ink" });
+    let x0 = labelW;
+    const parts = r.parts.filter((p) => p.value > 0);
+    parts.forEach((p, j) => {
+      const w = Math.max(2, x(p.value) - (j < parts.length - 1 ? 2 : 0));
+      const lastPart = j === parts.length - 1;
+      // Rounded data-end, square at the baseline.
+      const rr = Math.min(4, w);
+      const dpath = lastPart
+        ? `M${x0},${cy - barH / 2} H${x0 + w - rr} Q${x0 + w},${cy - barH / 2} ${x0 + w},${cy - barH / 2 + rr} V${cy + barH / 2 - rr} Q${x0 + w},${cy + barH / 2} ${x0 + w - rr},${cy + barH / 2} H${x0} Z`
+        : `M${x0},${cy - barH / 2} h${w} v${barH} h${-w} Z`;
+      s("path", { d: dpath, fill: p.color }, g);
+      x0 += w + 2;
+    });
+    txt(g, x0 + 4, cy + 4, String(r.total), { class: "ink" });
+    if (r.right !== undefined) txt(g, W - 2, cy + 4, r.right, { "text-anchor": "end" });
+  });
+  s("line", { x1: labelW, x2: labelW, y1: 0, y2: H, stroke: css("--axis") }, svg);
+  tipLayer(svg);
+  el.append(svg);
+}
+
+function chartFix(el, m) {
+  const pub = m.fixRounds.filter((f) => f.published);
+  const firstTry = pub.filter((f) => f.rounds === 0).length;
+  const totalRounds = pub.reduce((a, f) => a + f.rounds, 0);
+  if (!m.fixRounds.length) return el.append(empty("Nothing published yet."));
+  const unpub = m.fixRounds.filter((f) => !f.published);
+  el.append(h("p", { class: "headline" }, h("b", { text: `${firstTry} of ${pub.length}` }), `published versions needed no fix round` +
+    (pub.length ? ` · ${(totalRounds / pub.length).toFixed(2)} fix rounds per published version` : "") +
+    (unpub.length ? ` · ${plural(unpub.length, "tool")} not published after fix rounds` : "")));
+  const rows = [...m.fixRounds].filter((f) => f.rounds > 0).sort((a, b) => b.rounds - a.rounds || a.ts.localeCompare(b.ts));
+  if (!rows.length) el.append(empty("Every version was published without a fix round."));
+  else {
+    const shown = rows.slice(0, 12);
+    hbars(el, shown.map((f) => ({
+      label: f.published ? f.tool + v(f.version) : `${f.tool} (not published)`, muted: !f.published, total: f.rounds,
+      parts: [{ value: f.rejectedReviews, color: css("--s2") }, { value: f.failedPublishes, color: css("--critical") }],
+      tip: `${f.tool}${v(f.version)}${f.published ? " published " + when(f.ts) : " not published (abandoned, or still in progress)"}\nReview rejections: ${f.rejectedReviews}\nFailed publishes: ${f.failedPublishes}`,
+    })), { aria: "Fix rounds per version, published or abandoned" });
+    if (rows.length > shown.length) el.append(h("div", { class: "sub", text: `+ ${rows.length - shown.length} more in the table` }));
+    el.append(legend([
+      rows.some((f) => f.rejectedReviews) && { label: "Review asked for changes", color: css("--s2") },
+      rows.some((f) => f.failedPublishes) && { label: "Publish failed (tests)", color: css("--critical") },
+    ].filter(Boolean)));
+  }
+  el.append(table(["Tool", "Version", "Published", "Review rejections", "Failed publishes", "Fix rounds"],
+    m.fixRounds.map((f) => [f.tool, f.version ?? "", f.published ? when(f.ts) : "no", f.rejectedReviews, f.failedPublishes, f.rounds]), [3, 4, 5]));
+}
+
+function chartUsage(el, m) {
+  if (!m.usage.length) return el.append(empty("No tool calls yet."));
+  const shown = m.usage.slice(0, 10);
+  hbars(el, shown.map((u) => ({
+    label: u.deprecated ? `${u.tool} (deprecated)` : u.tool, muted: u.deprecated, total: u.calls, right: pct(u.rate),
+    parts: [{ value: u.ok, color: css("--s1") }, { value: u.failed, color: css("--critical") }],
+    tip: `${u.tool}${u.deprecated ? " (deprecated)" : ""}\n${plural(u.calls, "call")}: ${u.ok} succeeded, ${u.failed} failed (${pct(u.rate)})`,
+  })), { aria: "Calls per tool", rightW: 44 });
+  if (m.usage.length > shown.length) el.append(h("div", { class: "sub", text: `+ ${m.usage.length - shown.length} more in the table` }));
+  el.append(legend([{ label: "Succeeded", color: css("--s1") }, m.calls.total > m.calls.ok && { label: "Failed", color: css("--critical") }].filter(Boolean)));
+  el.append(table(["Tool", "Calls", "Succeeded", "Failed", "Success rate"], m.usage.map((u) => [u.tool + (u.deprecated ? " (deprecated)" : ""), u.calls, u.ok, u.failed, pct(u.rate)]), [1, 2, 3, 4]));
+}
+
+function chartGaps(el, m) {
+  const g = m.gaps;
+  if (!g.total) return el.append(empty("No gap_reported events in this log. Gap logging (forge_report_gap) arrived in roadmap step 3, so logs from earlier runs don't have it."));
+  el.append(h("p", { class: "headline" }, h("b", { text: `${g.withoutNewTool} of ${g.total}` }), `gaps (${pct(g.withoutNewToolRate)}) didn't lead to a new tool`));
+  const parts = [
+    { name: "build", color: "--s1", dark: false }, { name: "extend", color: "--s2", dark: false },
+    { name: "compose", color: "--s3", dark: false }, { name: "skip", color: "--s4", dark: true },
+  ].map((p) => ({ ...p, n: g.byDecision[p.name] }));
+  if (g.other) parts.push({ name: "other", color: "--muted", dark: false, n: g.other });
+  const bar = h("div", { class: "segbar", role: "img", "aria-label": parts.map((p) => `${p.name} ${p.n}`).join(", ") });
+  for (const p of parts) {
+    if (!p.n) continue;
+    const share = p.n / g.total;
+    const seg = h("div", { class: p.dark ? "dark-ink" : "", "data-tip": `${p.name}: ${p.n} of ${g.total} (${pct(share)})`, style: { flex: `${p.n} 1 0`, background: css(p.color) } });
+    seg.textContent = pct(share);
+    bar.appendChild(seg);
+  }
+  bar.addEventListener("pointermove", (e) => { const t = e.target.closest("[data-tip]"); t ? showTip(t.dataset.tip, e.clientX, e.clientY) : hideTip(); });
+  bar.addEventListener("pointerleave", hideTip);
+  el.append(bar);
+  // Hide a segment's printed share when it doesn't fit; the legend, tooltip and table still carry it.
+  requestAnimationFrame(() => { for (const seg of bar.children) if (seg.scrollWidth > seg.clientWidth) seg.textContent = ""; });
+  el.append(legend(parts.map((p) => ({ label: `${p.name} ${p.n}`, color: css(p.color) }))));
+  el.append(h("div", { class: "sub", style: { marginTop: "10px" }, text: "build: write a new tool · extend: new version of an existing tool · compose: chain existing tools · skip: don't build (out of scope, or not worth a tool)" }));
+  el.append(table(["Decision", "Gaps", "Share"], parts.map((p) => [p.name, p.n, pct(p.n / g.total)]), [1, 2]));
+}
+
+function chartTimeline(el, m) {
+  if (!m.lanes.length) return el.append(empty("No tool events yet."));
+  const W = el.clientWidth, laneH = 24, L = Math.min(W * 0.3, Math.max(...m.lanes.map((l) => textW(l.tool))) + 18), R = 16, T = 4, B = 24;
+  const H = T + m.lanes.length * laneH + B;
+  const [a, b] = timeDomain(m);
+  const x = linear(a, b, L, W - R);
+  const end = Date.parse(m.lastTs);
+  const svg = s("svg", { width: W, height: H, role: "img", "aria-label": `Timeline of ${plural(m.lanes.length, "tool")}` });
+  const g = s("g", {}, svg);
+  xAxis(g, timeTicks(a, b, Math.max(2, Math.floor((W - L) / 110))), x, T, H - B);
+  const laneY = new Map(m.lanes.map((l, i) => [l.tool, T + i * laneH + laneH / 2]));
+  for (const l of m.lanes) {
+    const cy = laneY.get(l.tool);
+    txt(g, L - 10, cy + 4, fit(l.tool, L - 12), { "text-anchor": "end", class: l.deprecatedTs ? "" : "ink" });
+    const start = Date.parse(l.bornTs ?? l.firstTs);
+    const stop = l.deprecatedTs ? Date.parse(l.deprecatedTs) : end;
+    // Before the first publish (drafts in progress): dotted. Alive: solid. Never published: dotted only.
+    s("line", { x1: x(Date.parse(l.firstTs)), x2: x(l.bornTs ? start : stop), y1: cy, y2: cy, stroke: css("--axis"), "stroke-width": 1.5, "stroke-dasharray": "1 3", "stroke-linecap": "round" }, g);
+    if (l.bornTs) s("line", { x1: x(start), x2: x(stop), y1: cy, y2: cy, stroke: css(l.deprecatedTs ? "--muted" : "--s1"), "stroke-width": 2, "stroke-opacity": 0.45 }, g);
+  }
+  const order = ["version", "born", "draft_rejected", "review_rejected", "publish_failed", "deprecated"];
+  const evs = [...m.timeline].sort((p, q) => order.indexOf(p.kind) - order.indexOf(q.kind));
+  for (const e of evs) {
+    const mk = marker(g, KINDS[e.kind].shape, x(Date.parse(e.ts)), laneY.get(e.tool));
+    const hit = s("circle", { cx: x(Date.parse(e.ts)), cy: laneY.get(e.tool), r: 9, fill: "transparent", "data-tip": `${KINDS[e.kind].label}: ${e.tool}${v(e.version)}\n${when(e.ts)}${e.detail ? "\n" + e.detail : ""}` }, g);
+    void mk; void hit;
+  }
+  tipLayer(svg);
+  el.append(svg);
+  const used = new Set(m.timeline.map((e) => e.kind));
+  const drafted = m.lanes.some((l) => !l.bornTs || Date.parse(l.firstTs) < Date.parse(l.bornTs));
+  el.append(legend([
+    ...(drafted ? [{ label: "Draft (not yet published)", line: "dotted" }] : []),
+    ...Object.entries(KINDS).filter(([k]) => used.has(k)).map(([, k]) => ({ label: k.label, shape: k.shape })),
+  ]));
+  el.append(table(["Time", "Tool", "Version", "Event", "Detail"], m.timeline.map((e) => [when(e.ts), e.tool, e.version ?? "", KINDS[e.kind].label, e.detail ?? ""])));
+}
+
+// ---------- page ----------
+let last = null, lastKey = "";
+function render(data) {
+  const m = data.metrics, src = data.source;
+  $("banner").classList.toggle("on", src.sample);
+  document.title = (src.sample ? "SAMPLE · " : "") + "tool-forge dashboard";
+  $("src").textContent = `${src.sample ? "Sample log" : "Log"}: ${src.logFile}` + (m.events ? `\n${plural(m.events, "event")} · ${when(m.firstTs)} to ${when(m.lastTs)}` : "");
+  const notes = [];
+  if (!src.exists) notes.push(`No log yet at ${src.logFile}. Run some tasks from playground/ and this page fills in on its own (it re-reads the log every few seconds).`);
+  else if (!m.events) notes.push("The log is empty. Run some tasks from playground/.");
+  if (src.skippedLines) notes.push(`${plural(src.skippedLines, "line")} in the log couldn't be read and were skipped.`);
+  $("notice").textContent = notes.join(" ");
+  $("notice").classList.toggle("on", notes.length > 0);
+
+  $("t-active").textContent = m.tools.active;
+  $("t-active-note").textContent = `${m.tools.published} published, ${m.tools.deprecated} deprecated`;
+  $("t-publish").textContent = pct(m.publish.rate);
+  $("t-publish-note").textContent = m.publish.attempts ? `${m.publish.published} of ${plural(m.publish.attempts, "attempt")}` : "no attempts yet";
+  $("t-calls").textContent = pct(m.calls.rate);
+  $("t-calls-note").textContent = m.calls.total ? `${m.calls.ok} of ${plural(m.calls.total, "call")}` : "no calls yet";
+  $("t-gaps").textContent = pct(m.gaps.withoutNewToolRate);
+  $("t-gaps-note").textContent = m.gaps.total ? `${m.gaps.withoutNewTool} of ${plural(m.gaps.total, "gap")} reported` : "no gaps logged (older log)";
+
+  const charts = [["c-count", chartTimeCount], ["c-publish", chartPublish], ["c-fix", chartFix], ["c-usage", chartUsage], ["c-gaps", chartGaps], ["c-timeline", chartTimeline]];
+  for (const [id, fn] of charts) {
+    const el = $(id);
+    const open = [...el.querySelectorAll("details")].map((d) => d.open);
+    el.replaceChildren();
+    fn(el, m);
+    el.querySelectorAll("details").forEach((d, i) => { if (open[i]) d.open = true; });
+  }
+}
+async function refresh() {
+  try {
+    const res = await fetch("/api/metrics", { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status + " " + res.statusText);
+    const data = await res.json();
+    const key = JSON.stringify([data.source, data.metrics.events, data.metrics.lastTs]);
+    if (key !== lastKey) { lastKey = key; last = data; render(data); }
+  } catch (err) {
+    $("notice").textContent = `Can't reach the dashboard server (${err.message}). Is npm run dashboard still running?`;
+    $("notice").classList.add("on");
+  }
+}
+let resizeTimer;
+addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => last && render(last), 120); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => last && render(last));
+refresh();
+setInterval(refresh, 4000);
+</script>
+</body>
+</html>

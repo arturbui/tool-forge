@@ -9,7 +9,8 @@
     "sandbox:build": "docker build -t tool-forge-sandbox sandbox",
     "smoke": "tsx scripts/smoke.ts",
     "stats": "tsx scripts/stats.ts",
-    "test": "npm run build && tsx scripts/e2e.ts"
+    "test": "npm run build && tsx scripts/e2e.ts",
+    "dashboard": "tsx dashboard/start.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

@@ -4,6 +4,23 @@ What happened when a real agent (Claude Code in `playground/`) used tool-forge. 
 
 ---
 
+## 2026-12-16: Dashboard: the log as a picture
+
+**What happened.** Roadmap step 4. `npm run dashboard` serves one page with six panels: tool count over time, publish success rate, fix rounds per version, most used tools, gap decisions, and a per-tool timeline. The numbers come from a new pure module, `src/metrics.ts`. `scripts/stats.ts` is now a thin printer on top of it, so the two can't disagree. It has no framework, build step or chart library. Node's `http` serves the page and the charts are hand-drawn SVG, about 500 lines in one file, CSS included. That keeps it offline-safe for interviews, and anyone reviewing the repo can read all of it.
+
+**On the real registry** (the six demo tasks): 6 active tools (7 published, 1 deprecated), 10 of 10 publish attempts succeeded, 29 of 30 calls succeeded, and 9 of 10 published versions went through on the first try. The one exception is `slugify` v3, after one review rejection. The gap panel is empty, because that run happened before gap logging existed.
+
+**Why it mattered.**
+- The charts show the demo run's weak spot more clearly than `npm run stats` did. The publish-success line is flat at 100%, and the only fix round came from the reviewer, never from a failing test. That's the "builder and tester share assumptions" problem from the demo-run entry, now visible at a glance. The benchmark should make this line move, or explain why it doesn't.
+- **Changed definition: publish success now counts publish events, not unique tools.** The old `stats.ts` divided distinct published tools by (tools + failures), so a v2 publish counted for nothing. The real log has 7 tools but 10 publishes. Both give 100% today, but they'd diverge in the benchmark. Documented in the README.
+- The real log can't show half the panels (no gaps, no failed publishes), so there's also a **synthetic** `dashboard/sample-log.jsonl` for demos. `--sample` puts a "SAMPLE DATA" banner on the page so it can't pass for real results. An e2e check makes sure it keeps exercising every panel.
+
+**Still open.**
+- Timeline markers overlap when a task's events land seconds apart, for example a failed publish right before the first publish. The tooltip and table view still list each event, but a benchmark run of 100 tasks may need zoom or one lane per task instead of per tool.
+- Times are wall-clock, so an overnight pause stretches the time axes. For the benchmark, "after task N" will be a better x-axis than time, and `gap_reported.task_id` makes that possible.
+
+---
+
 ## 2026-12-10: Did the meta-tool refactor show up in the graph?
 
 **What happened.** The first Graphify report (7d1ecd9) flagged `handleMeta()` in `src/server.ts` as a hub: 18 edges, one function for all 11 meta-tools. So `server.ts` was split into one module per meta-tool (7c1d4e4), and the graph was regenerated after roadmap step 3 (698d79c), with the same exclusions.
