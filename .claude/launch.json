@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "dashboard", "runtimeExecutable": "npx", "runtimeArgs": ["tsx", "dashboard/start.ts"], "port": 4321 },
+    { "name": "dashboard-sample", "runtimeExecutable": "npx", "runtimeArgs": ["tsx", "dashboard/start.ts", "--sample", "--port", "4322"], "port": 4322 }
+  ]
+}
