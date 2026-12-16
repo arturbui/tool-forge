@@ -1,2 +1,5 @@
 * text=auto eol=lf
 *.ps1 text eol=crlf
+
+# Generated knowledge graph: keep out of GitHub language stats, collapse in diffs
+graphify-out/** linguist-generated
