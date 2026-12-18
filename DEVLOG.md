@@ -4,6 +4,39 @@ What happened when a real agent (Claude Code in `playground/`) used tool-forge. 
 
 ---
 
+## 2026-12-18: Benchmark: harness and pilot
+
+**What happened.** Roadmap step 5. `bench/` holds 60 tasks in 11 families, a runner that feeds them to `claude -p` one fresh session at a time, a grader that checks a final `ANSWER: <json>` line against computed expected answers, and a report. There are two modes over the same tasks: `learning` (one registry for the whole run) and `baseline` (the registry is wiped before every task). The dashboard got a per-task panel for benchmark logs. The pilot ran tasks 1–8 in both modes with Sonnet at medium effort.
+
+| Pilot, tasks 1–8 | learning | baseline |
+|---|---|---|
+| Passed | 8/8 | 8/8 |
+| Cost (API-equivalent) | $1.73 | $1.75 |
+| Time | 8.5 min | 9.7 min |
+| New tools published | 6 | 7 |
+| Review rejections | 3 | 4 |
+| Gaps | build 6, compose 1, skip 1 | build 7, skip 1 |
+
+- **Task 3 was the first reuse.** The learning run answered "revenue per region" with `csv_sum_product` from task 1 and logged a `compose` gap. The baseline built `csv_group_sum` for it.
+- **Task 5** ("What's max_retries in config.json?", marked not worth a tool) got a `skip` gap in both modes and no tool. That's the "knowing when not to build" case the gap log was made for.
+- **Reuse isn't automatic.** In task 6 the learning run built `csv_group_sum` anyway, although it had composed `csv_sum_product` for a similar question in task 3.
+- **The reviewer now does real work:** 7 rejections across 16 sessions, where the demo run had 1 in 7 tools. Failed publishes are still 0, so the builder and tester still agree with each other every time.
+
+**Why it mattered.**
+- **The isolation problem was worse than expected.** The plan was `--setting-sources project`. A canary session (asked to quote every instruction file it was given) showed that flag alone still loads `~/.claude/CLAUDE.md`. Starting from `playground/` also loads the repo's developer `CLAUDE.md` from the parent folder, plus the git status. The runner now copies the playground outside the repo, excludes the user's `CLAUDE.md` with `claudeMdExcludes`, removes the parent session's `CLAUDE*` environment, and checks every session's init message (tools, MCP servers, subagents, cwd) before trusting it. `npm run bench -- --check-isolation` repeats the canary.
+- **The second surprise:** in the copied workspace every forge call was denied. Claude Code ignores `permissions.allow` from an untrusted folder's project settings in `-p` mode (its stderr says so). The playground's permission rules are now passed with `--settings`, so the agent runs with the same rules as before, and nobody has to mark a temp folder as trusted.
+- **FORGE_REGISTRY is passed in the MCP config,** not inherited. After every task the runner fingerprints the real `registry/` and stops the run if anything in it changed. It didn't change in any pilot task.
+- **A ceiling effect is likely.** Both modes solved all 8 pilot tasks, and they're among the easier ones. If the full run looks the same, success rate won't separate the modes, and the differences will be in cost, time, tools built and reuse. The report shows all of those, so it can still say that honestly.
+
+**Still open.**
+- The comparison is one run per mode in one task order, and I wrote both the tasks and the expected answers. The report lists these caveats every time.
+- `num_turns` from `claude -p` counts only the main session's turns. Work done in subagents doesn't show there, so it's recorded but not used.
+- The full 60-task run hasn't happened yet.
+
+**What changed.** `bench/` (new), the `bench_*` marker events and per-task series in `src/metrics.ts`, the dashboard panel, `npm run bench`, `bench:report` and `bench:tasks`, and 28 new e2e checks (106 in total).
+
+---
+
 ## 2026-12-16: Dashboard: the log as a picture
 
 **What happened.** Roadmap step 4. `npm run dashboard` serves one page with six panels: tool count over time, publish success rate, fix rounds per version, most used tools, gap decisions, and a per-tool timeline. The numbers come from a new pure module, `src/metrics.ts`. `scripts/stats.ts` is now a thin printer on top of it, so the two can't disagree. It has no framework, build step or chart library. Node's `http` serves the page and the charts are hand-drawn SVG, about 500 lines in one file, CSS included. That keeps it offline-safe for interviews, and anyone reviewing the repo can read all of it.

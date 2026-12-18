@@ -1,0 +1,9 @@
+{
+  "service": "forge-demo",
+  "max_retries": 5,
+  "timeout_ms": 2500,
+  "features": {
+    "beta": true,
+    "audit": false
+  }
+}

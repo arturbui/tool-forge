@@ -1,0 +1,26 @@
+id,name,department,hire_date,salary,manager_id
+1,Aiste Adler,Finance,2015-05-25,160000,
+2,Bruno Holm,Engineering,2013-03-24,115000,1
+3,Chiara Olsen,Sales,2014-01-16,92000,1
+4,Dovydas Vidal,Support,2020-12-08,78000,1
+5,Elif Dahl,Finance,2016-04-23,100000,1
+6,Farid Kowalski,Engineering,2017-10-21,73000,2
+7,Greta Rossi,Engineering,2018-05-24,95000,6
+8,Hugo Young,Sales,2021-08-11,79000,3
+9,Ines Garcia,Sales,2022-12-06,53000,8
+10,Jonas Novak,Support,2022-11-13,60000,4
+11,Kaito Urban,Finance,2015-11-01,61000,5
+12,Lina Costa,Finance,2015-12-31,83000,5
+13,Mateo Jansen,Finance,2017-12-04,85000,5
+14,Nora Quinn,Support,2012-01-27,54000,4
+15,Oskar Xu,Finance,2025-12-09,88000,12
+16,Priya Fontaine,Sales,2012-02-29,55000,3
+17,Quentin Moreau,Engineering,2020-04-28,83000,2
+18,Rasa Turner,Support,2020-11-22,43000,14
+19,Sven Berg,Finance,2021-12-21,78000,13
+20,Tomas Ivanova,Sales,2012-08-14,76000,3
+21,Ugne Petrov,Engineering,2020-07-02,78000,17
+22,Viktor Weber,Support,2015-05-21,37000,4
+23,Wanda Eriksen,Sales,2025-12-27,86000,9
+24,Ximena Lind,Finance,2017-03-31,73000,19
+25,Yusuf Sato,Engineering,2023-06-17,74000,7

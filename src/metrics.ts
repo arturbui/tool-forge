@@ -2,6 +2,8 @@
 // Pure: no I/O. Callers read the file and pass its text to parseLog, then the events to computeMetrics.
 // It only reads the log format described in the README; it must cope with old and partial logs:
 // events from before a field existed (new_tool, gap_id), unknown events, and a log that starts mid-run.
+// Benchmark runs (bench/run.ts) add marker events: bench_task_started, bench_task_finished and, in baseline mode,
+// bench_reset (the registry was wiped before a task). They feed the per-task series and reset the tool count.
 
 export type LogEvent = {
   ts: string;
@@ -45,8 +47,10 @@ export type Metrics = {
     /** One point per attempt, with the running totals after it. */
     series: { ts: string; tool: string; version: number | null; ok: boolean; published: number; failed: number; rate: number }[];
   };
-  /** One point each time the active tool count changes. */
-  toolCount: { ts: string; tool: string; change: "born" | "deprecated"; active: number }[];
+  /** One point each time the active tool count changes. "reset" is a benchmark baseline wiping the registry. */
+  toolCount: { ts: string; tool: string; change: "born" | "deprecated" | "reset"; active: number }[];
+  /** Benchmark logs only: one point per finished task, in log order, with the running success rate. Empty otherwise. */
+  tasks: { ts: string; task_id: string; index: number | null; pass: boolean; active: number; done: number; passed: number; rate: number; cost_usd: number | null }[];
   /** Per published version: failed publishes and rejecting reviews since the tool's previous publish.
    *  Tools with fix rounds but no publish yet are included with published: false. */
   fixRounds: { tool: string; version: number | null; ts: string; published: boolean; failedPublishes: number; rejectedReviews: number; rounds: number }[];
@@ -116,6 +120,7 @@ export function computeMetrics(events: LogEvent[]): Metrics {
   const gaps: LogEvent[] = [];
   const gapOfDraft = new Map<string, string>();
   const gapsWithNewTool = new Set<string>();
+  const tasks: Metrics["tasks"] = [];
 
   const bump = (tool: string, e: LogEvent, key: "failed" | "rejected") => {
     const p = pending.get(tool) ?? { failed: 0, rejected: 0, version: null, ts: e.ts };
@@ -200,6 +205,22 @@ export function computeMetrics(events: LogEvent[]): Metrics {
         if (active.delete(tool)) toolCount.push({ ts: e.ts, tool, change: "deprecated", active: active.size });
         timeline.push({ ts: e.ts, tool, version: ver(e), kind: "deprecated", detail: short(e.reason) });
         break;
+      case "bench_reset":
+        if (active.size) {
+          active.clear();
+          toolCount.push({ ts: e.ts, tool: "", change: "reset", active: 0 });
+        }
+        break;
+      case "bench_task_finished": {
+        const pass = e.pass === true;
+        const passed = (tasks.at(-1)?.passed ?? 0) + (pass ? 1 : 0);
+        tasks.push({
+          ts: e.ts, task_id: typeof e.task_id === "string" ? e.task_id : "?", index: typeof e.index === "number" ? e.index : null,
+          pass, active: active.size, done: tasks.length + 1, passed, rate: passed / (tasks.length + 1),
+          cost_usd: typeof e.cost_usd === "number" ? e.cost_usd : null,
+        });
+        break;
+      }
       case "similarity_checked":
         if (e.scope === "all") sweeps++;
         break;
@@ -242,6 +263,7 @@ export function computeMetrics(events: LogEvent[]): Metrics {
     calls: { total: calls, ok: okCalls, rate: calls ? okCalls / calls : null },
     publish: { attempts, published, failed, rate: attempts ? published / attempts : null, series },
     toolCount,
+    tasks,
     fixRounds,
     usage: [...usage]
       .map(([tool, u]) => ({ tool, calls: u.calls, ok: u.ok, failed: u.calls - u.ok, rate: u.ok / u.calls, deprecated: deprecated.has(tool) }))

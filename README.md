@@ -42,7 +42,7 @@ npm install
 npm run build            # compiles the MCP server to dist/
 npm run sandbox:build    # builds the tool-forge-sandbox Docker image
 npm run smoke            # checks the sandbox: expect 3/4 tests, result 42, network blocked
-npm test                 # end-to-end test through a real MCP client: expect "All 78 checks passed"
+npm test                 # end-to-end test through a real MCP client: expect "All 106 checks passed"
 ```
 
 ## Run the agent
@@ -97,6 +97,49 @@ Every panel has a "Show as table" view and hover tooltips. The header shows the 
 
 **Sample data.** `dashboard/sample-log.jsonl` is synthetic. None of it happened. It exists so every panel has something to show in a demo: all four gap decisions, failed publishes, rejected reviews, an abandoned tool, and a deprecation that closes an open draft. With `--sample` the page shows a yellow "SAMPLE DATA" banner and the tab title starts with "SAMPLE". Regenerate it with `npx tsx dashboard/make-sample-log.ts`.
 
+## Benchmark
+
+Does the toolset actually help? `bench/` runs a fixed list of tasks through the agent twice, with the same model and in the same order:
+
+- **learning:** one registry kept across all tasks, so tools built early can be reused later;
+- **baseline:** the registry is wiped before every task, so every task starts from 0 tools.
+
+Each task is one fresh `claude -p` session started from a copy of `playground/`. The agent must end with a line `ANSWER: <JSON>`, and a script grades that line against an expected answer. No LLM judges anything, and the agent's own report isn't trusted.
+
+```powershell
+npm run build; npm run sandbox:build                       # Docker Desktop must be running
+npm run bench -- --check-isolation                         # one cheap session: shows what the agent can see
+npm run bench -- --mode learning --run pilot-learning --limit 8
+npm run bench -- --mode baseline --run pilot-baseline --limit 8
+npm run bench:report -- --learning pilot-learning --baseline pilot-baseline --out bench/results/pilot.md
+$env:FORGE_REGISTRY = "bench\runs\pilot-learning\registry"; npm run dashboard
+```
+
+Runner options (`npm run bench -- --help`): `--model` (default `sonnet`), `--effort` (default `medium`), `--max-turns` (80), `--timeout-min` (25, then the session is killed), `--max-budget-usd` (4, enforced by `claude -p`), `--limit N` (first N tasks), `--run NAME`. A run lives in `bench/runs/<run>/`: `run.json` (settings), `results.jsonl` (one line per finished task), `transcripts/<task>.jsonl` (the full `stream-json` output), and `registry/`. **It's resumable:** rerun the same command and finished tasks are skipped (a task that was cut off is run again from scratch). Ctrl+C stops after the current task. A run name can't be reused with another mode, model, effort or task file.
+
+**The tasks** (`bench/tasks.jsonl`, 60 of them) come from `bench/make-tasks.ts`, which also writes the data files in `bench/data/` with a seeded random generator and computes every expected answer with a small reference implementation, so no answer is typed by hand. They cover 11 families (sales CSV, employees CSV, server log, temperatures, inventory JSON, currency conversion, text, dates, number theory, checksums, trivial lookups), interleaved so a family comes back several times. Six are marked `build_worthy: false`: one-off lookups and trivial questions ("What is 6 × 7?", "What's max_retries in config.json?") where building a tool isn't worth it. That's where `compose` and `skip` gaps should show up. Each task states its answer format and tie-breaking rules, and the grader checks numbers with a stated tolerance, strings, JSON (key order free) or unordered sets.
+
+**What is recorded per task:** pass/fail and the grader's reason, how the session ended (success, timeout, turn or budget limit), duration, cost and tokens from `claude -p`, active tools before and after, the gaps with their decisions (and whether they carried the task id), new tools and versions, fix rounds, tool calls, which existing tools were reused, and whether a passed task was solved by building, by reusing, or without any forge tool.
+
+**The report** (`npm run bench:report`) gives the success rate and tool count after every 10 tasks for both runs (each 10-task window on its own, and cumulative), total cost and time, gap decisions, how many "not worth a tool" tasks got one anyway, the share of passed tasks solved by reusing tools, success by family, every failure with its reason, and a list of what weakens the comparison.
+
+**Dashboard.** Point `FORGE_REGISTRY` at `bench/runs/<run>/registry` and the dashboard shows an extra panel, "Benchmark: after each task", with a per-task x-axis: active tools and running success rate after each task, and a pass/fail mark per task. The runner writes marker events into the run's log for this (see the event table). For a baseline run, the registry the server uses is wiped before each task, and its events are copied into `registry/log.jsonl` after each task, so the dashboard sees the whole run and the tool count drops to 0 at each reset.
+
+**Isolation, and how it was checked.** A benchmark session must see only the playground's instructions, subagents, permissions and our MCP server. In an earlier headless run the global `~/.claude/CLAUDE.md` leaked into the agent's context. Measured on Claude Code 2.1.325, `--setting-sources project` alone doesn't stop that. Running inside the repo also loads the repo's developer `CLAUDE.md`, because Claude Code reads `CLAUDE.md` files from parent folders, and puts the repo's git status in the prompt. So the runner:
+
+1. runs each session in a copy of the playground **outside the repo** (in the OS temp folder by default), and refuses a workspace that has a `CLAUDE.md` in any parent folder;
+2. passes `claudeMdExcludes` for `~/.claude/CLAUDE.md` (and the repo's) with `--settings`, plus the playground's permission rules: allow rules in an untrusted folder's project settings aren't applied in `-p` mode, so `mcp__forge` calls were denied without this;
+3. uses `--setting-sources project`, `--strict-mcp-config` with its own MCP config, `--tools Read,Glob,Grep,Task,ToolSearch`, `--disable-slash-commands`, `--permission-prompts none` and `--no-session-persistence`;
+4. starts Claude with the environment of the shell, minus any `CLAUDE*`/`MCP_*` variables left by a surrounding Claude Code session (credentials you set yourself, such as `CLAUDE_CODE_OAUTH_TOKEN`, are kept), and with auto memory off;
+5. checks every session's `init` message before going on: only the `forge` MCP server, connected; no built-in tools beyond the list above; the four playground subagents present; the right working folder. If anything is off, it kills the session and stops the run;
+6. passes `FORGE_REGISTRY` to the server in the MCP config, refuses a registry inside the real `registry/`, and fingerprints the real `registry/` before and after every task. If it changes, the run stops.
+
+`--check-isolation` runs one Haiku session that calls `forge_list` and asks the agent which instruction files it was given. Output from 2026-12-18: only `…/tool-forge-bench/isolation-check/CLAUDE.md` (the playground's), no "Second Brain", "graphify" or "developer guide" anywhere in its context, `forge_list` answered from the run's empty registry, and the real registry unchanged.
+
+**Cost.** `claude -p` reports an API-equivalent price per session (`total_cost_usd`). On a Claude subscription that isn't what you're billed, but the runs still count against your usage limits.
+
+**Results.** Pilot (tasks 1–8, Sonnet, medium effort): both modes passed 8/8, at about $0.22 and 1.1 minutes per task. The learning run built 6 tools against the baseline's 7, and reused a tool for the first time in task 3. Full report: [bench/results/pilot.md](bench/results/pilot.md). The full 60-task run isn't done yet.
+
 ## How it fits together
 
 | Part | What it does |
@@ -106,6 +149,7 @@ Every panel has a "Show as table" view and hover tooltips. The header shows the 
 | `src/registry.ts` | Stores tools in `registry/<name>/v<N>/` (code + tests) with `meta.json`, and appends every event to `registry/log.jsonl`. |
 | `src/metrics.ts` | Pure log-to-metrics logic (`parseLog`, `computeMetrics`), shared by the dashboard and `npm run stats`. No I/O. |
 | `dashboard/` | `start.ts` (CLI), `server.ts` (two fixed routes), `index.html` (the page, hand-drawn SVG charts), `sample-log.jsonl` and its generator. |
+| `bench/` | The benchmark: `tasks.jsonl` and `data/` (generated by `make-tasks.ts`), `run.ts` (runner), `report.ts` (Markdown report), and in `lib/` the pure parts: `grade.ts` (grader), `invoke.ts` (how Claude is started, isolation checks), `report.ts` (per-task summary and report). `runs/` is git-ignored; `results/` holds committed summaries. |
 | `src/similarity.ts` | The overlap heuristic behind `forge_find_similar`: names, descriptions and input fields, no embeddings. |
 | `src/sandbox.ts` | Runs generated code in a throwaway container: `--network none`, read-only filesystem, 256 MB RAM, 0.5 CPU, 64 processes, all capabilities dropped, 30 s timeout. |
 | `sandbox/runner.mjs` | Runs inside the container. Loads the TypeScript tool (Node 24 strips types natively) and runs tests or a single call. |
@@ -139,6 +183,9 @@ Every event is one JSON line in `registry/log.jsonl` with `ts` and `event`, plus
 | `similarity_checked` | `scope` (`"all"` for a full sweep, else the tool name), `pairs`, `compositions` (counts) |
 | `deprecated` | `tool`, `version`, `by` (self-reported, e.g. `"tool-librarian"`), `reason`, `replaced_by` (array) |
 | `call` | `tool`, `version`, `ok`, `error`, `deprecated` (only present, as `true`, when a deprecated tool is called) |
+| `bench_task_started` | `task_id`, `index` (position in the task file), `run`, `mode`. Written by the benchmark runner, not the server. |
+| `bench_task_finished` | `task_id`, `index`, `run`, `mode`, `pass` (from the grader), `status`, `cost_usd`, `duration_ms`, `active_tools` |
+| `bench_reset` | `task_id`, `run`. Baseline runs only: the registry was wiped before this task. The dashboard drops the tool count to 0 here. |
 
 Events written before a field existed simply lack it: `published` events from before the librarian have no `new_tool`, and older `tests_added` events have only `count` (back then every call replaced the draft's tests).
 
@@ -154,4 +201,4 @@ Events written before a field existed simply lack it: `published` events from be
 2. ~~**Librarian**~~: done (see `tool-librarian`, `forge_find_similar`, `forge_deprecate`).
 3. ~~**Gap logging**~~: done (see `forge_report_gap`).
 4. ~~**Dashboard**~~: done (see `npm run dashboard`).
-5. **Benchmark:** 50 to 100 tasks run from zero tools, measuring success rate and tool count as the run progresses. That's your headline result.
+5. ~~**Benchmark**~~: done (see `npm run bench`).

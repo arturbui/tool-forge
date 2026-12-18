@@ -1,0 +1,189 @@
+[
+  {
+    "sku": "SKU-001",
+    "name": "Camping stove",
+    "qty": 5,
+    "price": 63.56,
+    "tags": [
+      "outdoor"
+    ]
+  },
+  {
+    "sku": "SKU-002",
+    "name": "Chef knife",
+    "qty": 2,
+    "price": 59.54,
+    "tags": [
+      "garden",
+      "tools"
+    ]
+  },
+  {
+    "sku": "SKU-003",
+    "name": "Hose reel",
+    "qty": 13,
+    "price": 107.2,
+    "tags": [
+      "garden"
+    ]
+  },
+  {
+    "sku": "SKU-004",
+    "name": "Cordless drill",
+    "qty": 12,
+    "price": 69.79,
+    "tags": [
+      "electronics"
+    ]
+  },
+  {
+    "sku": "SKU-005",
+    "name": "Head torch",
+    "qty": 38,
+    "price": 2.02,
+    "tags": [
+      "tools"
+    ]
+  },
+  {
+    "sku": "SKU-006",
+    "name": "Cast iron pan",
+    "qty": 12,
+    "price": 52.15,
+    "tags": [
+      "kitchen"
+    ]
+  },
+  {
+    "sku": "SKU-007",
+    "name": "Pruning shears",
+    "qty": 22,
+    "price": 47.1,
+    "tags": [
+      "kitchen",
+      "outdoor"
+    ]
+  },
+  {
+    "sku": "SKU-008",
+    "name": "Socket set",
+    "qty": 18,
+    "price": 78.63,
+    "tags": [
+      "garden",
+      "kitchen"
+    ]
+  },
+  {
+    "sku": "SKU-009",
+    "name": "Solar lantern",
+    "qty": 28,
+    "price": 143.5,
+    "tags": [
+      "electronics"
+    ]
+  },
+  {
+    "sku": "SKU-010",
+    "name": "Kettle",
+    "qty": 20,
+    "price": 80.11,
+    "tags": [
+      "kitchen"
+    ]
+  },
+  {
+    "sku": "SKU-011",
+    "name": "Rake",
+    "qty": 33,
+    "price": 13.95,
+    "tags": [
+      "garden"
+    ]
+  },
+  {
+    "sku": "SKU-012",
+    "name": "Multimeter",
+    "qty": 10,
+    "price": 16.35,
+    "tags": [
+      "garden",
+      "kitchen"
+    ]
+  },
+  {
+    "sku": "SKU-013",
+    "name": "Tent pegs",
+    "qty": 20,
+    "price": 72.33,
+    "tags": [
+      "kitchen"
+    ]
+  },
+  {
+    "sku": "SKU-014",
+    "name": "Blender",
+    "qty": 3,
+    "price": 22.61,
+    "tags": [
+      "kitchen",
+      "tools"
+    ]
+  },
+  {
+    "sku": "SKU-015",
+    "name": "Seed tray",
+    "qty": 6,
+    "price": 104.98,
+    "tags": [
+      "garden",
+      "tools"
+    ]
+  },
+  {
+    "sku": "SKU-016",
+    "name": "Hammer",
+    "qty": 3,
+    "price": 133.63,
+    "tags": [
+      "kitchen"
+    ]
+  },
+  {
+    "sku": "SKU-017",
+    "name": "Power bank",
+    "qty": 27,
+    "price": 102.86,
+    "tags": [
+      "tools"
+    ]
+  },
+  {
+    "sku": "SKU-018",
+    "name": "Cutting board",
+    "qty": 21,
+    "price": 43.69,
+    "tags": [
+      "electronics"
+    ]
+  },
+  {
+    "sku": "SKU-019",
+    "name": "Wheelbarrow",
+    "qty": 4,
+    "price": 123.53,
+    "tags": [
+      "kitchen",
+      "tools"
+    ]
+  },
+  {
+    "sku": "SKU-020",
+    "name": "Tape measure",
+    "qty": 34,
+    "price": 41.51,
+    "tags": [
+      "electronics"
+    ]
+  }
+]

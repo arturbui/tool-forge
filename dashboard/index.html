@@ -92,6 +92,11 @@
   </section>
 
   <section class="grid">
+    <div class="card wide" id="card-tasks" hidden>
+      <h2>Benchmark: after each task</h2>
+      <div class="sub">From a benchmark run's log (bench/run.ts). Blue: active tools after each task (a baseline run resets them to 0 before every task). Orange: running share of tasks whose answer the grader accepted. Below the axis, one mark per task: dot passed, ✕ failed.</div>
+      <div class="chart" id="c-tasks"></div>
+    </div>
     <div class="card wide">
       <h2>Tool count over time</h2>
       <div class="sub">Active tools: each first publish adds one, each deprecation takes one away. New versions don't change the count.</div>
@@ -283,10 +288,42 @@ function chartTimeCount(el, m) {
   marker(g, "dot", endX, y(pts.at(-1).active));
   txt(g, endX + 9, y(pts.at(-1).active) + 4, String(pts.at(-1).active), { class: "strong" });
   const hp = pts.map((p) => ({ x: x(Date.parse(p.ts)), y: y(p.active), d: p }));
-  crosshair(svg, s("g", {}, svg), hp, T, H - B, (p) => `${when(p.ts)}\n${p.change === "born" ? "Born" : "Deprecated"}: ${p.tool}\nActive tools: ${p.active}`);
+  crosshair(svg, s("g", {}, svg), hp, T, H - B, (p) => `${when(p.ts)}\n${p.change === "born" ? "Born: " + p.tool : p.change === "reset" ? "Registry reset (benchmark baseline)" : "Deprecated: " + p.tool}\nActive tools: ${p.active}`);
   el.append(svg);
   if (pts.some((p) => p.change === "deprecated")) el.append(legend([{ label: "Active tools", color: css("--s1") }, { label: "Deprecation", shape: "square" }]));
   el.append(table(["Time", "Change", "Tool", "Active tools"], pts.map((p) => [when(p.ts), p.change, p.tool, p.active]), [3]));
+}
+
+// Per-task x-axis for benchmark logs: tool count (left axis) and running success rate (right axis) after each task.
+function chartTasks(el, m) {
+  const ts = m.tasks;
+  $("card-tasks").hidden = !ts.length;
+  if (!ts.length) return;
+  const W = el.clientWidth, H = 250, L = 36, R = 44, T = 12, B = 52;
+  const plotB = H - B, stripY = plotB + 30;
+  const x = linear(1, Math.max(2, ts.length), L, W - R);
+  const maxY = niceMax(Math.max(1, ...ts.map((p) => p.active)));
+  const y = linear(0, maxY, plotB, T), yr = linear(0, 1, plotB, T);
+  const svg = s("svg", { width: W, height: H, role: "img", "aria-label": `${ts.length} benchmark tasks, ${ts.at(-1).passed} passed (${pct(ts.at(-1).rate)}), ${ts.at(-1).active} active tools at the end` });
+  const g = s("g", {}, svg);
+  yGrid(g, intTicks(maxY), y, L, W - R);
+  for (const t of [0, 0.5, 1]) txt(g, W - R + 6, yr(t) + 4, Math.round(t * 100) + "%", { "text-anchor": "start", fill: css("--s2") });
+  const step = Math.max(1, Math.ceil(ts.length / Math.max(2, Math.floor(W / 50))));
+  for (let i = 1; i <= ts.length; i += step) txt(g, x(i), plotB + 15, String(ts[i - 1].index ?? i), { "text-anchor": "middle" });
+  txt(g, (L + W - R) / 2, H - 2, "task", { "text-anchor": "middle" });
+  s("line", { x1: L, x2: W - R, y1: plotB, y2: plotB, stroke: css("--axis") }, g);
+  let d = `M${x(1)},${y(ts[0].active)}`;
+  ts.forEach((p, i) => { if (i) d += ` H${x(i + 1)} V${y(p.active)}`; });
+  s("path", { d, fill: "none", stroke: css("--s1"), "stroke-width": 2, "stroke-linejoin": "round" }, g);
+  s("path", { d: ts.map((p, i) => `${i ? "L" : "M"}${x(i + 1)},${yr(p.rate)}`).join(" "), fill: "none", stroke: css("--s2"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  ts.forEach((p, i) => marker(g, p.pass ? "dot" : "x", x(i + 1), stripY, p.pass ? { r: 3.5 } : {}));
+  const last = ts.at(-1);
+  txt(g, x(ts.length) + 6, y(last.active) - 6, String(last.active), { class: "strong", fill: css("--s1") });
+  const pts = ts.map((p, i) => ({ x: x(i + 1), y: yr(p.rate), d: p }));
+  crosshair(svg, s("g", {}, svg), pts, T, plotB, (p) => `Task ${p.task_id}: ${p.pass ? "passed" : "FAILED"}\nActive tools after it: ${p.active}\nPassed so far: ${p.passed} of ${p.done} (${pct(p.rate)})` + (p.cost_usd !== null ? `\nCost: $${p.cost_usd.toFixed(2)}` : ""));
+  el.append(svg);
+  el.append(legend([{ label: "Active tools", color: css("--s1") }, { label: "Success rate so far", color: css("--s2") }, { label: "Task passed", shape: "dot" }, { label: "Task failed", shape: "x" }]));
+  el.append(table(["#", "Task", "Result", "Active tools", "Passed so far", "Rate", "Cost"], ts.map((p) => [p.done, p.task_id, p.pass ? "passed" : "failed", p.active, p.passed, pct(p.rate), p.cost_usd === null ? "–" : "$" + p.cost_usd.toFixed(2)]), [0, 3, 4, 5, 6]));
 }
 
 function chartPublish(el, m) {
@@ -476,7 +513,7 @@ function render(data) {
   $("t-gaps").textContent = pct(m.gaps.withoutNewToolRate);
   $("t-gaps-note").textContent = m.gaps.total ? `${m.gaps.withoutNewTool} of ${plural(m.gaps.total, "gap")} reported` : "no gaps logged (older log)";
 
-  const charts = [["c-count", chartTimeCount], ["c-publish", chartPublish], ["c-fix", chartFix], ["c-usage", chartUsage], ["c-gaps", chartGaps], ["c-timeline", chartTimeline]];
+  const charts = [["c-tasks", chartTasks], ["c-count", chartTimeCount], ["c-publish", chartPublish], ["c-fix", chartFix], ["c-usage", chartUsage], ["c-gaps", chartGaps], ["c-timeline", chartTimeline]];
   for (const [id, fn] of charts) {
     const el = $(id);
     const open = [...el.querySelectorAll("details")].map((d) => d.open);

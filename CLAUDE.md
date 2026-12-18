@@ -14,6 +14,7 @@ A self-extending agent. Claude Code (in `playground/`) gets new MCP tools built 
 - `npm test`: build, then run the end-to-end test (`scripts/e2e.ts`) through a real MCP client against a throwaway registry. **Run this after every change.** It must end with "All N checks passed".
 - `npm run stats`: summarize `registry/log.jsonl`
 - `npm run dashboard`: serve the dashboard at http://127.0.0.1:4321/ (`-- --sample` for synthetic demo data, `-- --port N`)
+- `npm run bench -- --mode learning|baseline --run NAME [--limit N]`: run the benchmark (calls Claude, costs money; `--check-isolation` first). `npm run bench:report` writes the Markdown report. `npm run bench:tasks` regenerates `bench/tasks.jsonl` and `bench/data/`.
 
 ## Architecture
 
@@ -26,6 +27,7 @@ A self-extending agent. Claude Code (in `playground/`) gets new MCP tools built 
 - `src/sandbox.ts`: spawns `docker run` with `--network none --read-only --cap-drop ALL`, memory/CPU/pids limits, and a timeout that kills the container. Code and input go in over stdin; the result comes back on a stdout line prefixed `__FORGE_RESULT__`.
 - `sandbox/runner.mjs`: runs inside the container on Node 24, which strips TypeScript types natively.
 - `playground/`: the agent's world. `.claude/agents/tool-builder.md`, `tool-tester.md`, `tool-reviewer.md` and `tool-librarian.md` are the subagents. The tester's tool list deliberately excludes `forge_inspect`; only the reviewer has `forge_review`, and it has no `forge_create_tool`; among the subagents, only the librarian has `forge_deprecate`; none has `forge_report_gap` or `forge_remove_tests` (main agent only). `.claude/settings.json` denies Bash/Write/Edit so the agent must build tools.
+- `bench/`: the benchmark. `make-tasks.ts` generates `tasks.jsonl` and `data/` (expected answers computed, never typed). `run.ts` runs tasks headless from a copy of `playground/` outside the repo (so the repo's and the user's `CLAUDE.md` can't leak in), with its own `FORGE_REGISTRY` per run under `bench/runs/` (git-ignored), and refuses the real `registry/`. Pure, tested parts are in `bench/lib/`: `grade.ts`, `invoke.ts` (CLI flags, env cleaning, init-message isolation check), `report.ts`. The runner writes `bench_*` marker events into the run's log for the dashboard's per-task panel.
 - `graphify-out/`: a Graphify knowledge graph of this repo (`graph.html` to browse, `GRAPH_REPORT.md` for the summary, `graph.json` for queries; built excluding `node_modules`, `dist` and `registry`). It is regenerated after each roadmap step, so it may be slightly behind the code: trust the code when they disagree.
 
 ## Rules for changing code
@@ -49,7 +51,7 @@ A self-extending agent. Claude Code (in `playground/`) gets new MCP tools built 
 2. ~~**Librarian.**~~ (done) A `forge_find_similar` meta-tool (start simple: name and description similarity) plus a librarian subagent that proposes merging or generalizing near-duplicates. Merging creates a new version of the surviving tool and deprecates the others (new status `deprecated`, hidden from the tool list, still callable for old logs).
 3. ~~**Gap logging.**~~ (done) A `forge_report_gap {task, missing_capability, decision: "build" | "extend" | "compose" | "skip", tools_considered, reason, task_id?}` meta-tool so the main agent records why it did or didn't build a tool; `forge_create_tool` requires a matching `gap_id`. This is the data for "knowing when not to build".
 4. ~~**Dashboard.**~~ (done) A small web app (`dashboard/`) that reads `registry/log.jsonl` and shows: tool count over time, publish success rate, fix rounds per tool, most-used tools, and a timeline of tool births and rejections. This is the demo for interviews.
-5. **Benchmark.** `bench/tasks.jsonl` with 50 to 100 tasks of mixed difficulty and overlapping needs, a runner that feeds them to Claude Code headless (`claude -p` from `playground/`), and a report: success rate and tool count after every 10 tasks, compared with a baseline run where the registry is reset before each task.
+5. ~~**Benchmark.**~~ (done) `bench/tasks.jsonl` with 50 to 100 tasks of mixed difficulty and overlapping needs, a runner that feeds them to Claude Code headless (`claude -p` from `playground/`), and a report: success rate and tool count after every 10 tasks, compared with a baseline run where the registry is reset before each task.
 
 ## Definition of done for any change
 

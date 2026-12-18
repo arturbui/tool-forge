@@ -1,3 +1,5 @@
 node_modules/
 dist/
 registry/
+# benchmark runs: registries, transcripts, per-run results (summaries go to bench/results/)
+bench/runs/

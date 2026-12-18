@@ -10,7 +10,10 @@
     "smoke": "tsx scripts/smoke.ts",
     "stats": "tsx scripts/stats.ts",
     "test": "npm run build && tsx scripts/e2e.ts",
-    "dashboard": "tsx dashboard/start.ts"
+    "dashboard": "tsx dashboard/start.ts",
+    "bench": "tsx bench/run.ts",
+    "bench:report": "tsx bench/report.ts",
+    "bench:tasks": "tsx bench/make-tasks.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

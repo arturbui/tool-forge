@@ -11,6 +11,7 @@ import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/typ
 import { request } from "node:http";
 import { computeMetrics, parseLog } from "../src/metrics.js";
 import { createDashboardServer, displayPath, type MetricsResponse } from "../dashboard/server.js";
+import { benchChecks } from "./e2e-bench.js";
 
 const registry = mkdtempSync(path.join(tmpdir(), "forge-e2e-"));
 const env = Object.fromEntries(Object.entries({ ...process.env, FORGE_REGISTRY: registry })
@@ -316,9 +317,12 @@ try {
     const html = await (await fetch(demo.base + "/")).text();
     check("sample mode is flagged for the banner", api.source.sample && api.metrics.gaps.total > 0 && html.includes("SAMPLE DATA")
       && api.source.logFile === "dashboard/sample-log.jsonl", api.source.logFile);
+    check("dashboard page has the per-task benchmark panel", html.includes('id="c-tasks"') && html.includes("function chartTasks") && Array.isArray(api.metrics.tasks));
   } finally {
     demo.srv.close();
   }
+  // ---------- benchmark: grader, task file, invocation, report (no Claude calls) ----------
+  benchChecks(check);
   console.log(`\nAll ${step} checks passed.`);
 } finally {
   await client.close();
