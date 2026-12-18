@@ -42,7 +42,7 @@ npm install
 npm run build            # compiles the MCP server to dist/
 npm run sandbox:build    # builds the tool-forge-sandbox Docker image
 npm run smoke            # checks the sandbox: expect 3/4 tests, result 42, network blocked
-npm test                 # end-to-end test through a real MCP client: expect "All 106 checks passed"
+npm test                 # end-to-end test through a real MCP client: expect "All 107 checks passed"
 ```
 
 ## Run the agent

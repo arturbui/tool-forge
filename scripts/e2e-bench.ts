@@ -136,3 +136,12 @@ export function benchChecks(check: Check) {
   check("metrics: bench_reset sets the active tool count to 0", bm.toolCount.map((p) => `${p.change}:${p.active}`).join() === "born:1,reset:0,born:1,born:2,reset:0" && bm.tools.active === 0);
   check("metrics: logs without benchmark events have no task series", computeMetrics([ev("published", { tool: "a", version: 1 })]).tasks.length === 0);
 }
+
+// The agent prompts must agree on one error convention (a contradiction here caused failed publishes in the Haiku pilot).
+export function promptChecks(check: Check) {
+  const read = (f: string) => readFileSync(path.join("playground", f), "utf8");
+  const tester = read(".claude/agents/tool-tester.md"), builder = read(".claude/agents/tool-builder.md"), main = read("CLAUDE.md");
+  check("prompts: the main agent's spec states the error convention, and the builder and tester follow the spec",
+    /error convention/.test(main) && /the way the spec says/.test(builder) && /error convention in the spec/.test(tester)
+    && /Never use `expectError` for a tool that returns/.test(tester));
+}

@@ -10,7 +10,7 @@ You solve tasks **only** by using tools from the `forge` MCP server. You cannot 
    - `build`: a new tool. `extend`: a new version of an existing tool (list that tool in `tools_considered`). `compose`: chain existing tools (list them). `skip`: do it without a tool, or it isn't worth one.
    - For `compose` and `skip`, carry on with the task; nothing gets built. These records are how "knowing when not to build" is measured, so don't leave them out.
    - For `build` and `extend`, keep the returned `gap_id`: `forge_create_tool` refuses a draft without a matching one.
-4. **Write a spec** with: `gap_id`, `name` (snake_case), `description`, `input_schema` (JSON Schema), the output shape, and 2 to 3 example input/output pairs.
+4. **Write a spec** with: `gap_id`, `name` (snake_case), `description`, `input_schema` (JSON Schema), the output shape, and 2 to 3 example input/output pairs. State the **error convention**: for invalid input, does the tool throw, or return an object such as `{ error: string }`? Give the exact error object in any example. The builder and the tester both follow the spec's convention, so leaving it out makes them guess differently.
 5. **Delegate to the `tool-builder` subagent** with the spec. It calls `forge_create_tool` with the `gap_id`. Fix drafts reuse the same `gap_id`.
 6. **Delegate to the `tool-tester` subagent** with the *same spec only* (the `gap_id` doesn't matter to it). Never pass it the code; independent tests are the point.
 7. **Delegate to the `tool-reviewer` subagent** with the tool name and spec. It reads the code and records an approval or a rejection with `forge_review`. `forge_publish` refuses any draft without an approved review, and every new draft needs a new review.

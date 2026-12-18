@@ -11,7 +11,7 @@ import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/typ
 import { request } from "node:http";
 import { computeMetrics, parseLog } from "../src/metrics.js";
 import { createDashboardServer, displayPath, type MetricsResponse } from "../dashboard/server.js";
-import { benchChecks } from "./e2e-bench.js";
+import { benchChecks, promptChecks } from "./e2e-bench.js";
 
 const registry = mkdtempSync(path.join(tmpdir(), "forge-e2e-"));
 const env = Object.fromEntries(Object.entries({ ...process.env, FORGE_REGISTRY: registry })
@@ -323,6 +323,7 @@ try {
   }
   // ---------- benchmark: grader, task file, invocation, report (no Claude calls) ----------
   benchChecks(check);
+  promptChecks(check);
   console.log(`\nAll ${step} checks passed.`);
 } finally {
   await client.close();
